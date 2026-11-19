@@ -13,6 +13,10 @@ use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\Team\RoleController;
 use App\Http\Controllers\Team\UserController;
+use App\Models\Customer;
+use App\Models\Lead;
+use App\Models\LeadFollowup;
+use App\Models\Quotation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -60,7 +64,39 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('logout');
 
     Route::get('/dashboard', function () {
-        return Inertia::render('Dashboard');
+        $companyId = Auth::user()->company_id;
+
+        $activeLeadsCount = Lead::where('company_id', $companyId)->whereNull('won_at')->whereNull('lost_at')->count();
+        $slaBreachesCount = Lead::where('company_id', $companyId)->whereNotNull('sla_breached_at')->whereNull('won_at')->whereNull('lost_at')->count();
+        $pendingQuotesCount = Quotation::where('company_id', $companyId)->where(function ($q) {
+            $q->whereIn('customer_acceptance', ['sent', 'viewed'])
+                ->orWhere('internal_approval_status', 'pending');
+        })->count();
+        $activeCustomersCount = Customer::where('company_id', $companyId)->where('status', 'active')->count();
+
+        $recentLeads = Lead::where('company_id', $companyId)
+            ->with(['status', 'owner'])
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $urgentFollowups = LeadFollowup::where('company_id', $companyId)
+            ->where('outcome', 'pending')
+            ->with(['lead', 'user'])
+            ->orderBy('scheduled_at', 'asc')
+            ->take(5)
+            ->get();
+
+        return Inertia::render('Dashboard', [
+            'stats' => [
+                'active_leads' => $activeLeadsCount,
+                'sla_breaches' => $slaBreachesCount,
+                'pending_quotes' => $pendingQuotesCount,
+                'active_customers' => $activeCustomersCount,
+            ],
+            'recent_leads' => $recentLeads,
+            'urgent_followups' => $urgentFollowups,
+        ]);
     })->name('dashboard');
 
     // Profile & Password Security

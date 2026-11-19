@@ -97,40 +97,45 @@
 
 ---
 
-## Wave 3: Sales Pipeline & Telecaller Work Desk
+## Wave 3: Sales Pipeline & Telecaller Work Desk (Completed)
 
 ### [UI-007] Executive Dashboard Revamp
 - **Priority:** High
-- **Files to Modify:** `resources/js/Pages/Dashboard.vue`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Dashboard.vue`, `routes/web.php`
 - **Actions:**
-  - Connect dynamic KPI stat cards (Total Leads, Untouched <2h SLA, Pending Quotations, Active Customers).
-  - Add quick action shortcuts panel (Create Lead, Build Quote, Open Telecaller Desk).
-  - Add urgent SLA breach alert banner when leads require immediate response.
+  - Connected dynamic KPI stat cards (Active Leads, SLA Breaches >2h, Pending Quotes, Converted Customers).
+  - Added hero command banner with quick action shortcuts (New Lead, Build Quote).
+  - Connected recent inbound leads list with deal value and SLA status.
+  - Connected urgent telecaller call queue with 1-click follow-up actions.
 - **Acceptance Criteria:**
-  - [ ] Dashboard displays accurate summary cards with Lucide icons.
-  - [ ] Quick action buttons open creation flows directly.
+  - [x] Dashboard displays accurate summary cards with Lucide icons.
+  - [x] Quick action buttons open creation flows directly.
 
 ### [UI-008] Leads Pipeline Kanban & 360° Timeline Revamp
 - **Priority:** High
-- **Files to Modify:** `resources/js/Pages/Leads/Index.vue`, `resources/js/Pages/Leads/Show.vue`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Leads/Index.vue`, `resources/js/Pages/Leads/Show.vue`
 - **Actions:**
-  - Upgrade Kanban cards with deal value pill, SLA status indicator, and quick actions.
-  - Upgrade List Table view with sorting, status badges, and cleaner density.
-  - Redesign 360° Lead Activity Timeline in `Show.vue` into a vertical node-connected feed with event-specific colored icons (lead created, follow-up, call note, quote sent, customer conversion).
+  - Upgraded Kanban cards with deal value pill, SLA alert indicator, and quick 360° actions.
+  - Upgraded List Table view with sorting, status badges, and cleaner density.
+  - Redesigned 360° Lead Activity Timeline in `Show.vue` into a vertical node-connected feed with event-specific colored icons (lead created, follow-up, call note, quote sent, customer conversion).
+  - Converted all modals to use accessible `UiModal` with clean form validation.
 - **Acceptance Criteria:**
-  - [ ] Kanban and Table toggles work seamlessly with zero layout shifting.
-  - [ ] Timeline clearly visualizes the entire history of the lead.
+  - [x] Kanban and Table toggles work seamlessly with zero layout shifting.
+  - [x] Timeline clearly visualizes the entire history of the lead.
 
 ### [UI-009] Telecaller Desk Modernization
 - **Priority:** High
-- **Files to Modify:** `resources/js/Pages/Followups/Index.vue`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Followups/Index.vue`
 - **Actions:**
-  - Reorganize into urgency tabs ("Overdue / SLA Breach", "Due Today", "Upcoming", "Completed").
-  - Add direct "Click to Call" (`tel:`) and "WhatsApp Nudge" action buttons.
-  - Upgrade Outcome Completion Modal with structured outcome radio cards and instant next-followup scheduler.
+  - Reorganized into urgency tabs ("Overdue / SLA Breach", "Due Today", "Upcoming", "Completed").
+  - Added direct "Click to Call" (`tel:`) and "WhatsApp Nudge" action buttons.
+  - Upgraded Outcome Completion Modal with structured outcome radio cards and auto next-followup scheduler directly on desk.
 - **Acceptance Criteria:**
-  - [ ] Overdue items prominently flagged with animated ping badges.
-  - [ ] Outcome modal saves seamlessly with zero validation errors.
+  - [x] Overdue items prominently flagged with animated ping badges.
+  - [x] Outcome modal saves seamlessly with zero validation errors.
 
 ---
 

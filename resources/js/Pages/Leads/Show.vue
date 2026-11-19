@@ -3,254 +3,261 @@
     <div class="space-y-6 max-w-6xl mx-auto">
       <!-- Top Action Bar -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <Link href="/leads" class="text-xs text-slate-500 hover:text-slate-800 font-semibold flex items-center gap-1">
-          ← Back to Leads Pipeline
+        <Link href="/leads" class="text-xs text-slate-500 hover:text-slate-900 font-bold inline-flex items-center gap-1.5 transition-colors">
+          <ArrowLeft class="w-4 h-4" />
+          <span>Back to Leads Pipeline</span>
         </Link>
+
+        <!-- Action Buttons Group -->
         <div class="flex flex-wrap items-center gap-2">
-          <button 
+          <UiButton
             v-if="!lead.customer_id"
-            @click="convertToCustomer" 
-            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5"
+            variant="primary"
+            size="sm"
+            @click="convertToCustomer"
           >
-            <span>🏢</span> Convert to Customer
-          </button>
-          <button 
-            @click="showMergeModal = true" 
-            class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-xs transition-all border border-slate-200 flex items-center gap-1.5"
+            <template #prefix><Building2 class="w-4 h-4" /></template>
+            <span>Convert to Customer</span>
+          </UiButton>
+
+          <UiButton
+            variant="secondary"
+            size="sm"
+            @click="showMergeModal = true"
           >
-            <span>🔗</span> Merge Duplicate
-          </button>
-          <button 
-            @click="showFollowupModal = true" 
-            class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-medium rounded-xl text-xs transition-all border border-amber-200 flex items-center gap-1.5"
+            <template #prefix><GitMerge class="w-4 h-4" /></template>
+            <span>Merge Duplicate</span>
+          </UiButton>
+
+          <UiButton
+            variant="outline"
+            size="sm"
+            @click="showFollowupModal = true"
           >
-            <span>📅</span> Schedule Follow-up
-          </button>
-          <button 
-            @click="showNoteModal = true" 
-            class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5"
+            <template #prefix><CalendarPlus class="w-4 h-4" /></template>
+            <span>Schedule Follow-up</span>
+          </UiButton>
+
+          <UiButton
+            variant="dark"
+            size="sm"
+            @click="showNoteModal = true"
           >
-            <span>+</span> Log Call Note
-          </button>
+            <template #prefix><FileText class="w-4 h-4" /></template>
+            <span>Log Call Note</span>
+          </UiButton>
         </div>
       </div>
 
       <!-- Lead Details Banner Card -->
-      <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <div class="flex items-center gap-3">
-              <span class="font-mono text-emerald-700 font-bold text-sm bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
-                {{ lead.lead_code }}
-              </span>
-              <h1 class="text-xl font-bold text-slate-900">
-                {{ lead.company_name || lead.contact_name }}
-              </h1>
-              <span v-if="lead.customer_id" class="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 font-bold text-[10px] rounded-lg border border-indigo-200">
-                Converted Customer
-              </span>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">
-              Contact Person: <span class="font-semibold text-slate-700">{{ lead.contact_name }}</span>
-            </p>
-          </div>
-
-          <div class="flex items-center gap-4">
-            <div class="text-right">
-              <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Estimated Value</p>
-              <p class="text-lg font-bold text-slate-900">
-                ₹{{ Number(lead.estimated_value || 0).toLocaleString('en-IN') }}
+      <UiCard :padding="false">
+        <div class="p-6 border-b border-slate-100">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="font-mono text-emerald-800 font-extrabold text-xs bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                  {{ lead.lead_code }}
+                </span>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight font-heading">
+                  {{ lead.company_name || lead.contact_name }}
+                </h1>
+                <UiBadge v-if="lead.customer_id" variant="purple" size="sm" dot>
+                  Converted Customer
+                </UiBadge>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                Primary Contact: <span class="font-bold text-slate-700">{{ lead.contact_name }}</span>
+                <span v-if="lead.phone"> • <a :href="`tel:${lead.phone}`" class="text-emerald-600 hover:underline">{{ lead.phone }}</a></span>
               </p>
             </div>
-            
-            <!-- Stage Selector Dropdown -->
-            <div class="relative">
-              <select 
-                :value="lead.status_id" 
-                @change="onStatusChange($event.target.value)"
-                class="px-3 py-1.5 bg-emerald-50 text-emerald-800 font-bold text-xs rounded-xl border border-emerald-200 focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-              >
-                <option v-for="st in statuses" :key="st.id" :value="st.id">
-                  {{ st.name }}
-                </option>
-              </select>
+
+            <!-- Estimated Value & Stage Switcher -->
+            <div class="flex items-center gap-4 self-end md:self-auto">
+              <div class="text-right">
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider font-heading">Estimated Budget</p>
+                <p class="text-xl sm:text-2xl font-extrabold text-slate-900 font-heading">
+                  ₹{{ Number(lead.estimated_value || 0).toLocaleString('en-IN') }}
+                </p>
+              </div>
+
+              <!-- Stage Status Dropdown -->
+              <div class="relative">
+                <select
+                  :value="lead.status_id"
+                  @change="onStatusChange($event.target.value)"
+                  class="px-3.5 py-2 bg-emerald-50/80 text-emerald-900 font-bold text-xs rounded-xl border border-emerald-200 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none cursor-pointer"
+                >
+                  <option v-for="st in statuses" :key="st.id" :value="st.id">
+                    Stage: {{ st.name }}
+                  </option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- SLA Warning Alert Banner if Breached -->
-        <div v-if="lead.sla_breached_at" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-3 px-4 text-xs font-semibold flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 bg-rose-600 rounded-full animate-ping"></span>
+        <!-- SLA Breach Alert (if active) -->
+        <div v-if="lead.sla_breached_at" class="p-4 bg-rose-50 border-b border-rose-200/80 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2.5 text-rose-900 font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping"></span>
             <span>Response SLA Breached (&gt; 2 business hours untouched since intake).</span>
           </div>
-          <span class="text-[11px] text-rose-600 font-mono">Flagged at {{ lead.sla_breached_at }}</span>
+          <span class="text-[11px] text-rose-700 font-mono">Breached at {{ lead.sla_breached_at }}</span>
         </div>
 
         <!-- Metadata Attributes Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-2">
+        <div class="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs bg-slate-50/40">
           <div>
-            <p class="text-[10px] font-bold text-slate-400 uppercase">Phone & WhatsApp</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ lead.phone }}</p>
-            <p v-if="lead.whatsapp_number" class="text-[10px] text-emerald-600 font-medium">WA: {{ lead.whatsapp_number }}</p>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading">Phone & Channels</p>
+            <p class="font-bold text-slate-800 mt-0.5">{{ lead.phone }}</p>
+            <p v-if="lead.whatsapp_number" class="text-[10px] text-emerald-700 font-semibold mt-0.5">
+              WA: {{ lead.whatsapp_number }}
+            </p>
           </div>
           <div>
-            <p class="text-[10px] font-bold text-slate-400 uppercase">Email Address</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ lead.email || 'Not provided' }}</p>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading">Email Address</p>
+            <p class="font-bold text-slate-800 mt-0.5 truncate">{{ lead.email || 'Not provided' }}</p>
           </div>
           <div>
-            <p class="text-[10px] font-bold text-slate-400 uppercase">Lead Source</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ lead.source?.name || 'Direct' }}</p>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading">Inbound Source</p>
+            <p class="font-bold text-slate-800 mt-0.5">{{ lead.source?.name || 'Direct Inquiry' }}</p>
           </div>
           <div>
-            <p class="text-[10px] font-bold text-slate-400 uppercase">Assigned Owner</p>
-            <p class="font-semibold text-slate-800 mt-0.5">{{ lead.owner?.name || 'Unassigned' }}</p>
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading">Assigned Owner</p>
+            <p class="font-bold text-slate-800 mt-0.5">{{ lead.owner?.name || 'Unassigned' }}</p>
           </div>
         </div>
-      </div>
+      </UiCard>
 
-      <!-- Activity Timeline & Audit Log -->
-      <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 class="text-sm font-bold text-slate-900">360° Interaction & Activity Timeline</h2>
-          <span class="text-xs text-slate-400 font-medium">{{ lead.activities?.length || 0 }} logged event(s)</span>
-        </div>
-
-        <!-- Timeline Stream -->
-        <div class="space-y-4 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-slate-200">
-          <div 
-            v-for="act in lead.activities" 
-            :key="act.id" 
-            class="relative flex items-start gap-4 pl-8"
+      <!-- 360° Interaction & Activity Timeline Feed -->
+      <UiCard title="360° Activity & Audit Timeline" :subtitle="`${lead.activities?.length || 0} event(s) recorded for this lead journey`">
+        <!-- Connected Timeline Stream -->
+        <div class="relative space-y-6 before:absolute before:inset-0 before:left-4 before:w-0.5 before:bg-slate-200">
+          <div
+            v-for="act in lead.activities"
+            :key="act.id"
+            class="relative flex items-start gap-4 pl-10 group"
           >
-            <span class="absolute left-0 top-1.5 w-7 h-7 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center text-xs font-bold ring-4 ring-white">
-              ⚡
-            </span>
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex-1 shadow-sm">
-              <div class="flex items-center justify-between mb-1">
-                <span class="font-bold text-xs text-slate-900 uppercase tracking-wide">
-                  {{ act.activity_type.replace(/_/g, ' ') }}
+            <!-- Timeline Event Icon Node -->
+            <div
+              :class="[
+                'absolute left-1.5 top-0.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs shrink-0',
+                getEventColorClass(act.activity_type),
+              ]"
+            >
+              <component :is="getEventIcon(act.activity_type)" class="w-3.5 h-3.5" />
+            </div>
+
+            <!-- Activity Card Content -->
+            <div class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 flex-1 shadow-2xs hover:border-slate-300 transition-all">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="font-bold text-xs text-slate-900 tracking-tight font-heading">
+                  {{ formatEventType(act.activity_type) }}
                 </span>
-                <span class="text-[10px] text-slate-400">{{ act.created_at }}</span>
+                <span class="text-[10px] text-slate-400 font-mono">{{ act.created_at }}</span>
               </div>
-              <p class="text-xs text-slate-600 whitespace-pre-line">{{ act.description }}</p>
-              <div class="mt-2 pt-2 border-t border-slate-200/60 flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
-                <span>👤</span>
-                <span>By {{ act.action_by_name }}</span>
+              <p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{{ act.description }}</p>
+              <div class="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-400">
+                <span class="font-medium">Action by: <span class="text-slate-700 font-semibold">{{ act.action_by_name }}</span></span>
               </div>
             </div>
           </div>
 
-          <div v-if="!lead.activities || lead.activities.length === 0" class="pl-8 text-xs text-slate-400 italic py-4">
-            No activities recorded yet.
+          <div v-if="!lead.activities || lead.activities.length === 0" class="pl-10 text-xs text-slate-400 italic py-6">
+            No activities recorded yet for this lead.
           </div>
         </div>
-      </div>
-    </div>
+      </UiCard>
 
-    <!-- Modals -->
-    <!-- Log Call Note Modal -->
-    <div v-if="showNoteModal" class="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl">
-        <div class="flex justify-between items-center border-b pb-3">
-          <h3 class="font-bold text-slate-900 text-sm">+ Log Call / Interaction Note</h3>
-          <button @click="showNoteModal = false" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
-        </div>
+      <!-- MODALS -->
+
+      <!-- 1. Log Call Note Modal -->
+      <UiModal
+        v-model="showNoteModal"
+        title="Log Call / Interaction Note"
+        subtitle="Record notes from phone conversations, meetings, or requirement updates."
+        maxWidth="md"
+      >
         <form @submit.prevent="submitNote" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Call Notes & Remarks</label>
-            <textarea 
-              v-model="noteForm.note" 
-              rows="4" 
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Call Summary & Client Remarks *</label>
+            <textarea
+              v-model="noteForm.note"
+              rows="4"
               required
-              placeholder="Enter client conversation summary, budget, requirements..."
-              class="w-full text-xs rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500 p-3"
+              placeholder="e.g. Discussed budget for 500 custom cotton polo t-shirts. Client requested samples by Thursday..."
+              class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
             ></textarea>
           </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" @click="showNoteModal = false" class="px-4 py-2 bg-slate-100 text-slate-600 text-xs font-medium rounded-xl">
-              Cancel
-            </button>
-            <button type="submit" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm hover:bg-emerald-500">
-              Save Note
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
 
-    <!-- Schedule Follow-up Modal -->
-    <div v-if="showFollowupModal" class="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl">
-        <div class="flex justify-between items-center border-b pb-3">
-          <h3 class="font-bold text-slate-900 text-sm">📅 Schedule Next Follow-up</h3>
-          <button @click="showFollowupModal = false" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
-        </div>
+        <template #footer>
+          <UiButton variant="ghost" size="sm" @click="showNoteModal = false">Cancel</UiButton>
+          <UiButton variant="primary" size="sm" @click="submitNote">Save Note & Log Activity</UiButton>
+        </template>
+      </UiModal>
+
+      <!-- 2. Schedule Follow-up Modal -->
+      <UiModal
+        v-model="showFollowupModal"
+        title="Schedule Next Follow-up Call"
+        subtitle="Queue an upcoming telecaller interaction on the work desk."
+        maxWidth="md"
+      >
         <form @submit.prevent="submitFollowup" class="space-y-4">
+          <UiInput
+            v-model="followupForm.scheduled_at"
+            type="datetime-local"
+            label="Follow-up Date & Time"
+            required
+          />
+
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Follow-up Date & Time</label>
-            <input 
-              v-model="followupForm.scheduled_at" 
-              type="datetime-local" 
-              required
-              class="w-full text-xs rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500 p-2.5"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Notes / Agenda</label>
-            <textarea 
-              v-model="followupForm.notes" 
-              rows="3" 
-              placeholder="e.g. Call for quotation follow-up and sample approval..."
-              class="w-full text-xs rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500 p-3"
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Follow-up Objective / Agenda</label>
+            <textarea
+              v-model="followupForm.notes"
+              rows="3"
+              placeholder="e.g. Call client to verify logo vector artwork and sizing specs..."
+              class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
             ></textarea>
           </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" @click="showFollowupModal = false" class="px-4 py-2 bg-slate-100 text-slate-600 text-xs font-medium rounded-xl">
-              Cancel
-            </button>
-            <button type="submit" class="px-4 py-2 bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm hover:bg-amber-500">
-              Schedule Follow-up
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
 
-    <!-- Merge Duplicate Lead Modal -->
-    <div v-if="showMergeModal" class="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl">
-        <div class="flex justify-between items-center border-b pb-3">
-          <h3 class="font-bold text-slate-900 text-sm">🔗 Merge Duplicate Lead</h3>
-          <button @click="showMergeModal = false" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
-        </div>
+        <template #footer>
+          <UiButton variant="ghost" size="sm" @click="showFollowupModal = false">Cancel</UiButton>
+          <UiButton variant="primary" size="sm" @click="submitFollowup">Schedule Call</UiButton>
+        </template>
+      </UiModal>
+
+      <!-- 3. Merge Duplicate Lead Modal -->
+      <UiModal
+        v-model="showMergeModal"
+        title="Merge Duplicate Lead"
+        :subtitle="`Merge duplicate inquiries into primary lead ${lead.lead_code}`"
+        maxWidth="md"
+      >
         <form @submit.prevent="submitMerge" class="space-y-4">
-          <p class="text-xs text-slate-500">
-            Select the duplicate lead to merge into <strong>{{ lead.lead_code }}</strong>. All activities, follow-ups, notes, and quotations will be safely reassigned here.
-          </p>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Duplicate Lead</label>
-            <select 
-              v-model="mergeForm.secondary_lead_id" 
-              required
-              class="w-full text-xs rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500 p-2.5"
-            >
-              <option value="" disabled>-- Select Duplicate Lead --</option>
-              <option v-for="ol in otherLeads" :key="ol.id" :value="ol.id">
-                {{ ol.lead_code }} — {{ ol.company_name || ol.contact_name }}
-              </option>
-            </select>
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" @click="showMergeModal = false" class="px-4 py-2 bg-slate-100 text-slate-600 text-xs font-medium rounded-xl">
-              Cancel
-            </button>
-            <button type="submit" class="px-4 py-2 bg-rose-600 text-white text-xs font-bold rounded-xl shadow-sm hover:bg-rose-500">
-              Confirm Merge
-            </button>
-          </div>
+          <UiAlert variant="info" :dismissible="false">
+            All activities, follow-ups, call notes, and quotations from the duplicate lead will be safely reassigned to <strong>{{ lead.lead_code }}</strong>.
+          </UiAlert>
+
+          <UiSelect
+            v-model="mergeForm.secondary_lead_id"
+            label="Select Duplicate Lead to Merge"
+            required
+          >
+            <option value="" disabled>-- Select Duplicate Lead --</option>
+            <option v-for="ol in otherLeads" :key="ol.id" :value="ol.id">
+              {{ ol.lead_code }} — {{ ol.company_name || ol.contact_name }}
+            </option>
+          </UiSelect>
         </form>
-      </div>
+
+        <template #footer>
+          <UiButton variant="ghost" size="sm" @click="showMergeModal = false">Cancel</UiButton>
+          <UiButton variant="danger" size="sm" @click="submitMerge">Confirm & Merge Duplicate</UiButton>
+        </template>
+      </UiModal>
     </div>
   </AuthenticatedLayout>
 </template>
@@ -258,7 +265,26 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import {
+  ArrowLeft,
+  Building2,
+  GitMerge,
+  CalendarPlus,
+  FileText,
+  PlusCircle,
+  Calendar,
+  RefreshCw,
+  Award,
+  AlertCircle,
+} from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import UiButton from '@/Components/Ui/UiButton.vue';
+import UiBadge from '@/Components/Ui/UiBadge.vue';
+import UiCard from '@/Components/Ui/UiCard.vue';
+import UiModal from '@/Components/Ui/UiModal.vue';
+import UiInput from '@/Components/Ui/UiInput.vue';
+import UiSelect from '@/Components/Ui/UiSelect.vue';
+import UiAlert from '@/Components/Ui/UiAlert.vue';
 
 const props = defineProps({
   lead: { type: Object, required: true },
@@ -313,4 +339,45 @@ const convertToCustomer = () => {
     router.post(`/leads/${props.lead.id}/convert`);
   }
 };
+
+function formatEventType(type) {
+  if (!type) return 'Activity Event';
+  return type
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (l) => l.toUpperCase());
+}
+
+function getEventIcon(type) {
+  switch (type) {
+    case 'lead_created':
+      return PlusCircle;
+    case 'followup_scheduled':
+      return Calendar;
+    case 'status_changed':
+      return RefreshCw;
+    case 'converted_to_customer':
+      return Award;
+    case 'lead_merged':
+      return GitMerge;
+    default:
+      return FileText;
+  }
+}
+
+function getEventColorClass(type) {
+  switch (type) {
+    case 'lead_created':
+      return 'bg-emerald-100 text-emerald-700';
+    case 'converted_to_customer':
+      return 'bg-purple-100 text-purple-700';
+    case 'status_changed':
+      return 'bg-sky-100 text-sky-700';
+    case 'followup_scheduled':
+      return 'bg-amber-100 text-amber-700';
+    case 'lead_merged':
+      return 'bg-indigo-100 text-indigo-700';
+    default:
+      return 'bg-slate-100 text-slate-700';
+  }
+}
 </script>
