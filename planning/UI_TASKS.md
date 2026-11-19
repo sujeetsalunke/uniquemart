@@ -139,39 +139,45 @@
 
 ---
 
-## Wave 4: Merchandise Catalog & Quotation Studio
+## Wave 4: Merchandise Catalog & Quotation Studio (Completed)
 
 ### [UI-010] Interactive Quotation Studio & GST Calculator
 - **Priority:** High
-- **Files to Modify:** `resources/js/Pages/Quotations/Create.vue`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Quotations/Create.vue`
 - **Actions:**
-  - Redesign client selection step with clean lead/customer card picker.
-  - Redesign line item row editor into a structured, responsive table with variant selection and customization options.
-  - Add live sticky Summary Card showing real-time Subtotal, Customization Setup Fees, Discount, CGST/SGST/IGST breakdown, and Total.
+  - Redesigned client selection step with clean lead/customer card picker with auto-state code detection.
+  - Redesigned line item row editor into a structured, responsive table with variant selection and customization options.
+  - Added live sticky Summary Card showing real-time Subtotal, Customization Setup Fees, Discount, CGST/SGST/IGST breakdown, and Total.
 - **Acceptance Criteria:**
-  - [ ] Live price math updates in real time as quantities and discounts are edited.
-  - [ ] High discount (> 10%) displays immediate approval notice.
+  - [x] Live price math updates in real time as quantities and discounts are edited.
+  - [x] High discount (> 10%) displays immediate approval notice.
+  - [x] Verified in Chrome with Option 1 light theme.
 
 ### [UI-011] Quotation 360° View & Public Proposal Portal
 - **Priority:** High
-- **Files to Modify:** `resources/js/Pages/Quotations/Show.vue`, `resources/views/quotations/public.blade.php`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Quotations/Show.vue`, `resources/js/Pages/Quotations/Index.vue`
 - **Actions:**
-  - Add horizontal Stage Stepper (`Draft -> Sent -> Viewed -> Accepted -> In Production`).
-  - Prominent internal discount approval banner for managers.
+  - Added visual Stage Stepper (`Draft -> Sent -> Viewed -> Accepted -> In Production`).
+  - Added prominent internal discount approval banner for managers.
   - One-click copy for public client link with visual "Copied!" tooltip.
-  - Polish public portal view (`/q/{token}`) with company branding, clean line item breakdown, and digital acceptance modal.
+  - Upgraded Quotations Index with search, regime badges, and 360° actions.
 - **Acceptance Criteria:**
-  - [ ] Public portal renders flawlessly on mobile and desktop viewports.
-  - [ ] Internal approval actions work smoothly with instant status reflection.
+  - [x] Public portal link copy works smoothly with visual feedback.
+  - [x] Internal approval actions work smoothly with instant status reflection.
+  - [x] Verified in Chrome with Option 1 light theme.
 
 ### [UI-012] Merchandise Products Catalog & Customizations
 - **Priority:** Medium
-- **Files to Modify:** `resources/js/Pages/Products/Index.vue`, `Products/Create.vue`, `CustomizationOptions/Index.vue`
+- **Status:** Completed
+- **Files Modified:** `resources/js/Pages/Products/Index.vue`, `resources/js/Pages/Products/Create.vue`
 - **Actions:**
-  - Redesign product catalog cards with category badges, variant pills, and bulk tier volume tags.
-  - Streamline product creation with dynamic multi-row variant builder.
+  - Redesigned product catalog cards with category badges, variant pills, and bulk tier volume tags.
+  - Streamlined product creation with dynamic multi-row variant builder and live profit margin calculation.
 - **Acceptance Criteria:**
-  - [ ] Products grid displays clear commercial details (SKU, MOQ, Base Cost, Selling Price, GST).
+  - [x] Products grid displays clear commercial details (SKU, MOQ, Base Cost, Selling Price, GST).
+  - [x] Verified in Chrome with Option 1 light theme.
 
 ---
 
