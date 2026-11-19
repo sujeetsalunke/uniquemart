@@ -1,111 +1,457 @@
 <template>
   <AuthenticatedLayout>
-    <div class="max-w-5xl mx-auto space-y-6">
-      <div class="flex items-center justify-between">
+    <div class="max-w-6xl mx-auto space-y-6 font-sans">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-slate-900">Interactive Quotation Builder & GST Calculator</h1>
-          <p class="text-sm text-slate-500 mt-1">Select client, add line items with MOQ checks, branding printing options, and GST split calculation.</p>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase tracking-wider font-heading">
+              Wave 4 Studio
+            </span>
+            <span class="text-xs text-slate-400">• Concurrency-Safe QT Engine</span>
+          </div>
+          <h1 class="text-2xl font-black text-slate-900 tracking-tight font-heading mt-1">
+            Interactive Quotation Studio & Live GST Engine
+          </h1>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Craft customized commercial proposals, configure branding/printing add-ons, and calculate real-time GST breakdowns.
+          </p>
         </div>
 
-        <Link href="/quotations" class="text-xs font-semibold text-slate-600 hover:text-slate-900">← Back to Quotations</Link>
+        <Link
+          href="/quotations"
+          class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs border border-slate-200 shadow-2xs transition-all"
+        >
+          <ArrowLeft class="w-3.5 h-3.5 text-slate-400" />
+          <span>Back to Quotations</span>
+        </Link>
       </div>
 
-      <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
-        <form @submit.prevent="submitQuotation" class="space-y-6 text-xs">
-          <!-- 1. Select Client (Lead or Customer) -->
-          <div class="space-y-4">
-            <h3 class="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">1. Select Target Client</h3>
+      <form @submit.prevent="submitQuotation">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Left Main Column (8 cols): Client Selection & Line Items -->
+          <div class="lg:col-span-8 space-y-6">
+            <!-- 1. Client Picker: Lead vs Customer Segmented Cards -->
+            <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs font-heading">
+                    1
+                  </div>
+                  <h3 class="font-bold text-slate-900 text-sm font-heading">Target Client Selection</h3>
+                </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Select Lead (In Pipeline)</label>
-                <select v-model="form.lead_id" @change="onLeadSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500">
-                  <option :value="null">-- Select Lead --</option>
-                  <option v-for="l in leads" :key="l.id" :value="l.id">{{ l.lead_code }} - {{ l.contact_name }} ({{ l.company_name || 'Individual' }})</option>
-                </select>
+                <!-- Segmented Type Selector -->
+                <div class="inline-flex p-1 bg-slate-100/80 rounded-xl text-xs font-semibold">
+                  <button
+                    type="button"
+                    @click="setClientType('lead')"
+                    :class="[
+                      'px-3.5 py-1.5 rounded-lg transition-all',
+                      clientType === 'lead' ? 'bg-white text-emerald-800 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
+                    ]"
+                  >
+                    Pipeline Lead
+                  </button>
+                  <button
+                    type="button"
+                    @click="setClientType('customer')"
+                    :class="[
+                      'px-3.5 py-1.5 rounded-lg transition-all',
+                      clientType === 'customer' ? 'bg-white text-emerald-800 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
+                    ]"
+                  >
+                    Existing Customer
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <label class="block font-semibold text-slate-700 mb-1">Select Customer (Existing Client)</label>
-                <select v-model="form.customer_id" @change="onCustomerSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500">
-                  <option :value="null">-- Select Customer --</option>
-                  <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.customer_code }} - {{ c.company_name }}</option>
-                </select>
+              <!-- When 'lead' is chosen -->
+              <div v-if="clientType === 'lead'" class="space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">Select Pipeline Inbound Lead *</label>
+                <div class="relative">
+                  <select
+                    v-model="form.lead_id"
+                    @change="onLeadSelect"
+                    required
+                    class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    <option :value="null">-- Select a Lead from Pipeline --</option>
+                    <option v-for="l in leads" :key="l.id" :value="l.id">
+                      {{ l.lead_code }} • {{ l.contact_name }} ({{ l.company_name || 'Individual' }}) — ₹{{ Number(l.estimated_value || 0).toLocaleString() }}
+                    </option>
+                  </select>
+                </div>
+
+                <!-- Selected Lead Summary Card -->
+                <div v-if="selectedLead" class="p-3.5 bg-emerald-50/50 border border-emerald-100 rounded-2xl flex items-center justify-between text-xs">
+                  <div>
+                    <span class="font-bold text-slate-900 font-heading">{{ selectedLead.company_name || selectedLead.contact_name }}</span>
+                    <span class="text-slate-500 ml-2">Contact: {{ selectedLead.contact_name }} • {{ selectedLead.phone }}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-white border border-emerald-200 text-emerald-800">
+                      State: {{ selectedLead.state_code || '27 (MH)' }}
+                    </span>
+                    <span :class="['px-2 py-0.5 rounded-md text-[10px] font-bold', isIgst ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800']">
+                      {{ isIgst ? 'Inter-State (IGST 18%)' : 'Intra-State (CGST+SGST 9%+9%)' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- When 'customer' is chosen -->
+              <div v-else class="space-y-3">
+                <label class="block text-xs font-semibold text-slate-700">Select Verified Customer Account *</label>
+                <div class="relative">
+                  <select
+                    v-model="form.customer_id"
+                    @change="onCustomerSelect"
+                    required
+                    class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    <option :value="null">-- Select Verified Corporate Customer --</option>
+                    <option v-for="c in customers" :key="c.id" :value="c.id">
+                      {{ c.customer_code }} • {{ c.company_name }} (GSTIN: {{ c.gstin || 'Unregistered' }})
+                    </option>
+                  </select>
+                </div>
+
+                <!-- Selected Customer Summary Card -->
+                <div v-if="selectedCustomer" class="p-3.5 bg-emerald-50/50 border border-emerald-100 rounded-2xl flex items-center justify-between text-xs">
+                  <div>
+                    <span class="font-bold text-slate-900 font-heading">{{ selectedCustomer.company_name }}</span>
+                    <span class="text-slate-500 ml-2">GSTIN: {{ selectedCustomer.gstin || 'N/A' }} • State: {{ selectedCustomer.state_code || '27' }}</span>
+                  </div>
+                  <span :class="['px-2 py-0.5 rounded-md text-[10px] font-bold', isIgst ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800']">
+                    {{ isIgst ? 'Inter-State (IGST 18%)' : 'Intra-State (CGST+SGST 9%+9%)' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Quotation Line Items Table Editor -->
+            <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs font-heading">
+                    2
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-slate-900 text-sm font-heading">Merchandise Line Items</h3>
+                    <p class="text-[11px] text-slate-400">Configure products, variants, branding setups, and quantity tiers.</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  @click="addLineItem"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold rounded-xl text-xs border border-emerald-200 transition-all font-heading"
+                >
+                  <Plus class="w-3.5 h-3.5" />
+                  <span>Add Line Item</span>
+                </button>
+              </div>
+
+              <!-- Line Items List -->
+              <div class="space-y-4">
+                <div
+                  v-for="(item, index) in form.items"
+                  :key="index"
+                  class="p-4 bg-slate-50/70 border border-slate-200/90 rounded-2xl space-y-3.5 transition-all hover:border-slate-300"
+                >
+                  <!-- Top Row: Product Selector & Remove -->
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="px-2 py-0.5 bg-white border border-slate-200 rounded-md text-[10px] font-bold text-slate-500 font-mono">
+                      Item #{{ index + 1 }}
+                    </span>
+
+                    <button
+                      type="button"
+                      v-if="form.items.length > 1"
+                      @click="removeLineItem(index)"
+                      class="text-rose-500 hover:text-rose-700 text-xs font-bold inline-flex items-center gap-1 p-1 hover:bg-rose-50 rounded-lg transition-colors"
+                    >
+                      <Trash2 class="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+
+                  <!-- Grid 1: Product, Variant & Quantity -->
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                    <!-- Product Dropdown (6 cols) -->
+                    <div class="sm:col-span-6">
+                      <label class="block font-semibold text-slate-700 mb-1">Product Item *</label>
+                      <select
+                        v-model="item.product_id"
+                        @change="onProductSelect(index)"
+                        required
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500"
+                      >
+                        <option value="">-- Choose Product from Catalog --</option>
+                        <option v-for="p in products" :key="p.id" :value="p.id">
+                          {{ p.name }} (SKU: {{ p.sku }} | Base: ₹{{ p.selling_price }} | MOQ: {{ p.moq }})
+                        </option>
+                      </select>
+                    </div>
+
+                    <!-- Variant Selection (3 cols) -->
+                    <div class="sm:col-span-3">
+                      <label class="block font-semibold text-slate-700 mb-1">Variant (Color / Size)</label>
+                      <select
+                        v-model="item.variant_id"
+                        @change="onVariantSelect(index)"
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500"
+                      >
+                        <option :value="null">Standard / Default</option>
+                        <option
+                          v-for="v in getVariantsForProduct(item.product_id)"
+                          :key="v.id"
+                          :value="v.id"
+                        >
+                          {{ v.color || '' }} {{ v.size ? `(${v.size})` : '' }} {{ v.price_modifier > 0 ? `+₹${v.price_modifier}` : '' }}
+                        </option>
+                      </select>
+                    </div>
+
+                    <!-- Quantity with MOQ Check (3 cols) -->
+                    <div class="sm:col-span-3">
+                      <div class="flex items-center justify-between mb-1">
+                        <label class="font-semibold text-slate-700">Quantity *</label>
+                        <span v-if="getProductMoq(item.product_id) > 0" class="text-[9px] font-bold text-slate-400">
+                          MOQ: {{ getProductMoq(item.product_id) }}
+                        </span>
+                      </div>
+                      <input
+                        v-model.number="item.quantity"
+                        type="number"
+                        min="1"
+                        required
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500 font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Grid 2: Unit Price, Branding Add-on, Discount % -->
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs pt-2 border-t border-slate-200/60">
+                    <!-- Unit Price (3 cols) -->
+                    <div class="sm:col-span-3">
+                      <label class="block font-semibold text-slate-700 mb-1">Unit Price (₹) *</label>
+                      <input
+                        v-model.number="item.unit_price"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500 font-bold"
+                      />
+                    </div>
+
+                    <!-- Branding / Printing Add-on (5 cols) -->
+                    <div class="sm:col-span-5">
+                      <label class="block font-semibold text-slate-700 mb-1">Branding / Printing Add-on</label>
+                      <select
+                        v-model="item.customization_option_id"
+                        @change="onCustomizationSelect(index)"
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500"
+                      >
+                        <option :value="null">None (Plain Merchandise)</option>
+                        <option v-for="opt in customizationOptions" :key="opt.id" :value="opt.id">
+                          {{ opt.name }} (Setup: ₹{{ opt.setup_cost }} | +₹{{ opt.unit_cost }}/pc)
+                        </option>
+                      </select>
+                    </div>
+
+                    <!-- Discount % (4 cols) -->
+                    <div class="sm:col-span-4">
+                      <div class="flex items-center justify-between mb-1">
+                        <label class="font-semibold text-slate-700">Discount (%)</label>
+                        <span v-if="item.discount_percent > 10" class="text-[9px] font-bold text-amber-600 animate-pulse">
+                          ⚠️ Needs Sign-off
+                        </span>
+                      </div>
+                      <input
+                        v-model.number="item.discount_percent"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        placeholder="0"
+                        class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500 font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Item Line Summary Footer -->
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/50 text-[11px] text-slate-500">
+                    <div class="flex items-center gap-3">
+                      <span>HSN: <strong class="text-slate-800">{{ item.hsn_code }}</strong></span>
+                      <span>GST: <strong class="text-slate-800">{{ item.gst_rate }}%</strong></span>
+                      <span v-if="item.customization_setup_cost > 0" class="text-emerald-700 font-medium">
+                        Setup Fee: ₹{{ item.customization_setup_cost }} • Print: ₹{{ item.customization_unit_cost }}/pc
+                      </span>
+                    </div>
+
+                    <div class="font-bold text-slate-900 text-xs">
+                      Line Total: <span class="text-emerald-700">₹{{ calculateLineTotal(item).toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Commercial Terms & Validity -->
+            <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+              <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs font-heading">
+                  3
+                </div>
+                <h3 class="font-bold text-slate-900 text-sm font-heading">Commercial Terms & Proposal Validity</h3>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Quotation Valid Until *</label>
+                  <input
+                    v-model="form.valid_until"
+                    type="date"
+                    required
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500"
+                  />
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block font-semibold text-slate-700 mb-1">Standard Terms & Conditions Snapshot</label>
+                  <textarea
+                    v-model="form.terms_and_conditions"
+                    rows="3"
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500"
+                  ></textarea>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- 2. Line Items Selector -->
-          <div class="space-y-4 pt-4 border-t border-slate-100">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 class="font-bold text-slate-900 text-sm">2. Quotation Line Items</h3>
-              <button type="button" @click="addLineItem" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs">+ Add Product Item</button>
-            </div>
-
-            <div v-for="(item, index) in form.items" :key="index" class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-              <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div class="md:col-span-2">
-                  <label class="block font-semibold text-slate-700 mb-1">Product *</label>
-                  <select v-model="item.product_id" @change="onProductSelect(index)" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl">
-                    <option value="">-- Select Product --</option>
-                    <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} (SKU: {{ p.sku }} | Base: ₹{{ p.selling_price }})</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Quantity *</label>
-                  <input v-model.number="item.quantity" type="number" min="1" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl" />
-                </div>
-
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Unit Price (₹) *</label>
-                  <input v-model.number="item.unit_price" type="number" step="0.01" min="0" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl" />
-                </div>
-              </div>
-
-              <!-- Customization Branding & Variant Selection -->
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/60">
-                <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Branding / Printing Method (Optional)</label>
-                  <select v-model="item.customization_option_id" @change="onCustomizationSelect(index)" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl">
-                    <option :value="null">-- No Customization --</option>
-                    <option v-for="opt in customizationOptions" :key="opt.id" :value="opt.id">{{ opt.name }} (Setup: ₹{{ opt.setup_cost }} | Unit: ₹{{ opt.unit_cost }}/pc)</option>
-                  </select>
-                </div>
-
-                <div class="flex items-end justify-between gap-3">
-                  <div class="flex-1">
-                    <label class="block font-semibold text-slate-700 mb-1">Discount (%)</label>
-                    <input v-model.number="item.discount_percent" type="number" step="0.01" min="0" max="100" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl" />
-                  </div>
-                  <button type="button" @click="removeLineItem(index)" class="px-3 py-2 text-rose-600 font-semibold hover:bg-rose-50 rounded-xl">Remove Item</button>
-                </div>
-              </div>
-
-              <div class="text-[11px] text-slate-500 pt-1">
-                HSN: <strong>{{ item.hsn_code }}</strong> | GST: <strong>{{ item.gst_rate }}%</strong>
-                <span v-if="item.customization_setup_cost > 0" class="ml-2 text-emerald-700 font-semibold">
-                  + Setup Fee: ₹{{ item.customization_setup_cost }} | Print: ₹{{ item.customization_unit_cost }}/pc
+          <!-- Right Sticky Column (4 cols): Live Sticky GST Financial Summary -->
+          <div class="lg:col-span-4 sticky top-24 space-y-4">
+            <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-sm space-y-5">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-slate-900 text-sm font-heading flex items-center gap-2">
+                  <Calculator class="w-4 h-4 text-emerald-600" />
+                  <span>GST Financial Summary</span>
+                </h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  {{ isIgst ? 'IGST' : 'CGST+SGST' }}
                 </span>
               </div>
+
+              <!-- Financial Breakdown List -->
+              <div class="space-y-3 text-xs">
+                <div class="flex items-center justify-between text-slate-600">
+                  <span>Gross Merchandise Value:</span>
+                  <span class="font-bold text-slate-900 font-heading">
+                    ₹{{ grossMerchandiseTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between text-slate-600">
+                  <span>Branding & Setup Fees:</span>
+                  <span class="font-semibold text-slate-800">
+                    + ₹{{ totalCustomizationFees.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}
+                  </span>
+                </div>
+
+                <div v-if="totalDiscountAmount > 0" class="flex items-center justify-between text-emerald-700">
+                  <span>Commercial Discount:</span>
+                  <span class="font-semibold">
+                    - ₹{{ totalDiscountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-slate-900 font-bold">
+                  <span>Net Taxable Amount:</span>
+                  <span class="font-heading">
+                    ₹{{ netTaxableAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}
+                  </span>
+                </div>
+
+                <!-- GST Tax Split Breakdown -->
+                <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-2 text-[11px]">
+                  <div v-if="isIgst" class="flex items-center justify-between text-purple-900 font-medium">
+                    <span>Integrated GST (IGST 18%):</span>
+                    <span class="font-bold">₹{{ totalTaxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}</span>
+                  </div>
+                  <template v-else>
+                    <div class="flex items-center justify-between text-slate-700">
+                      <span>Central GST (CGST 9%):</span>
+                      <span class="font-semibold">₹{{ (totalTaxAmount / 2).toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-700">
+                      <span>State GST (SGST 9%):</span>
+                      <span class="font-semibold">₹{{ (totalTaxAmount / 2).toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}</span>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Grand Total -->
+                <div class="pt-3 border-t border-slate-200">
+                  <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Final Quotation Total</div>
+                  <div class="text-2xl font-black text-emerald-700 font-heading mt-0.5">
+                    ₹{{ grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 }) }}
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-0.5">Includes all taxes, setup fees & rounding</p>
+                </div>
+              </div>
+
+              <!-- Manager Approval Warning Card if > 10% Discount -->
+              <div v-if="requiresManagerApproval" class="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl space-y-1">
+                <div class="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
+                  <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Management Sign-off Required</span>
+                </div>
+                <p class="text-[11px] text-amber-700 leading-relaxed">
+                  One or more items carry > 10% discount. This proposal will be placed into 'Pending Internal Approval' upon submission.
+                </p>
+              </div>
+
+              <!-- Submit Actions -->
+              <div class="space-y-2 pt-2">
+                <button
+                  type="submit"
+                  :disabled="form.processing"
+                  class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 font-heading disabled:opacity-50"
+                >
+                  <FileCheck class="w-4 h-4" />
+                  <span v-if="form.processing">Submitting Proposal...</span>
+                  <span v-else>Generate GST Quotation ➔</span>
+                </button>
+
+                <Link
+                  href="/quotations"
+                  class="block w-full py-2.5 text-center text-xs text-slate-500 hover:text-slate-800 font-semibold"
+                >
+                  Discard & Cancel
+                </Link>
+              </div>
             </div>
           </div>
-
-          <!-- Submit Buttons -->
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-            <Link href="/quotations" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl">Cancel</Link>
-            <button type="submit" :disabled="form.processing" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow-md shadow-emerald-600/20">
-              {{ form.processing ? 'Generating Quote...' : 'Generate GST Quotation' }}
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   </AuthenticatedLayout>
 </template>
 
 <script setup>
+import { ref, computed } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Calculator,
+  AlertTriangle,
+  FileCheck,
+} from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 const props = defineProps({
@@ -115,58 +461,72 @@ const props = defineProps({
   customizationOptions: { type: Array, default: () => [] },
 });
 
+const clientType = ref('lead'); // 'lead' | 'customer'
+
 const form = useForm({
-  lead_id: null,
+  lead_id: props.leads[0]?.id || null,
   customer_id: null,
   valid_until: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-  terms_and_conditions: '1. 50% Advance with PO, 50% before dispatch. 2. Delivery within 10-12 business days.',
+  terms_and_conditions: "1. 50% Advance with Purchase Order, 50% before dispatch.\n2. Delivery within 10-12 business days from digital artwork approval.\n3. Quotation valid for 15 days.",
   items: [
     {
-      product_id: '',
+      product_id: props.products[0]?.id || '',
       variant_id: null,
       customization_option_id: null,
-      product_name_snapshot: '',
-      sku_snapshot: '',
-      quantity: 50,
-      unit_price: 350,
+      product_name_snapshot: props.products[0]?.name || '',
+      sku_snapshot: props.products[0]?.sku || '',
+      quantity: props.products[0]?.moq || 50,
+      unit_price: Number(props.products[0]?.selling_price || 350),
       discount_percent: 0,
       customization_setup_cost: 0,
       customization_unit_cost: 0,
-      hsn_code: '6105',
-      gst_rate: 18.00,
+      hsn_code: props.products[0]?.hsn_code || '6105',
+      gst_rate: Number(props.products[0]?.gst_rate || 18),
     },
   ],
 });
 
+const setClientType = (type) => {
+  clientType.value = type;
+  if (type === 'lead') {
+    form.customer_id = null;
+    form.lead_id = props.leads[0]?.id || null;
+  } else {
+    form.lead_id = null;
+    form.customer_id = props.customers[0]?.id || null;
+  }
+};
+
 const onLeadSelect = () => {
-  if (form.lead_id) form.customer_id = null;
+  form.customer_id = null;
 };
 
 const onCustomerSelect = () => {
-  if (form.customer_id) form.lead_id = null;
+  form.lead_id = null;
 };
 
-const addLineItem = () => {
-  form.items.push({
-    product_id: '',
-    variant_id: null,
-    customization_option_id: null,
-    product_name_snapshot: '',
-    sku_snapshot: '',
-    quantity: 50,
-    unit_price: 0,
-    discount_percent: 0,
-    customization_setup_cost: 0,
-    customization_unit_cost: 0,
-    hsn_code: '6105',
-    gst_rate: 18.00,
-  });
+const selectedLead = computed(() => {
+  return props.leads.find(l => l.id === form.lead_id);
+});
+
+const selectedCustomer = computed(() => {
+  return props.customers.find(c => c.id === form.customer_id);
+});
+
+// Detect Inter-State (IGST) vs Intra-State (CGST + SGST)
+const isIgst = computed(() => {
+  const stateCode = selectedCustomer.value?.state_code || selectedLead.value?.state_code || '27';
+  return stateCode !== '27'; // 27 is Maharashtra
+});
+
+const getVariantsForProduct = (productId) => {
+  const prod = props.products.find(p => p.id === productId);
+  return prod?.variants || [];
 };
 
-const removeLineItem = (index) => {
-  if (form.items.length > 1) {
-    form.items.splice(index, 1);
-  }
+const getProductMoq = (productId) => {
+  const prod = props.products.find(p => p.id === productId);
+  return prod?.moq || 1;
 };
 
 const onProductSelect = (index) => {
@@ -177,7 +537,20 @@ const onProductSelect = (index) => {
     form.items[index].unit_price = Number(selectedProd.selling_price);
     form.items[index].hsn_code = selectedProd.hsn_code;
     form.items[index].gst_rate = Number(selectedProd.gst_rate);
-    form.items[index].quantity = Math.max(selectedProd.moq, form.items[index].quantity);
+    form.items[index].quantity = Math.max(selectedProd.moq, form.items[index].quantity || 1);
+    form.items[index].variant_id = null;
+  }
+};
+
+const onVariantSelect = (index) => {
+  const variants = getVariantsForProduct(form.items[index].product_id);
+  const selectedVariant = variants.find(v => v.id === form.items[index].variant_id);
+  if (selectedVariant) {
+    const prod = props.products.find(p => p.id === form.items[index].product_id);
+    const basePrice = Number(prod?.selling_price || 0);
+    const modifier = Number(selectedVariant.price_modifier || 0);
+    form.items[index].unit_price = basePrice + modifier;
+    form.items[index].sku_snapshot = selectedVariant.variant_sku || prod.sku;
   }
 };
 
@@ -191,6 +564,82 @@ const onCustomizationSelect = (index) => {
     form.items[index].customization_unit_cost = 0;
   }
 };
+
+const addLineItem = () => {
+  const defaultProd = props.products[0];
+  form.items.push({
+    product_id: defaultProd?.id || '',
+    variant_id: null,
+    customization_option_id: null,
+    product_name_snapshot: defaultProd?.name || '',
+    sku_snapshot: defaultProd?.sku || '',
+    quantity: defaultProd?.moq || 50,
+    unit_price: Number(defaultProd?.selling_price || 0),
+    discount_percent: 0,
+    customization_setup_cost: 0,
+    customization_unit_cost: 0,
+    hsn_code: defaultProd?.hsn_code || '6105',
+    gst_rate: Number(defaultProd?.gst_rate || 18),
+  });
+};
+
+const removeLineItem = (index) => {
+  if (form.items.length > 1) {
+    form.items.splice(index, 1);
+  }
+};
+
+const calculateLineTotal = (item) => {
+  const base = item.quantity * item.unit_price;
+  const setup = Number(item.customization_setup_cost || 0);
+  const print = Number(item.customization_unit_cost || 0) * item.quantity;
+  const subtotal = base + setup + print;
+  const discount = (subtotal * Number(item.discount_percent || 0)) / 100;
+  const taxable = subtotal - discount;
+  const tax = (taxable * Number(item.gst_rate || 18)) / 100;
+  return taxable + tax;
+};
+
+// Live Real-Time Financial Totals
+const grossMerchandiseTotal = computed(() => {
+  return form.items.reduce((acc, item) => acc + (item.quantity * item.unit_price), 0);
+});
+
+const totalCustomizationFees = computed(() => {
+  return form.items.reduce((acc, item) => {
+    const setup = Number(item.customization_setup_cost || 0);
+    const unit = Number(item.customization_unit_cost || 0) * item.quantity;
+    return acc + setup + unit;
+  }, 0);
+});
+
+const totalDiscountAmount = computed(() => {
+  return form.items.reduce((acc, item) => {
+    const subtotal = (item.quantity * item.unit_price) + Number(item.customization_setup_cost || 0) + (Number(item.customization_unit_cost || 0) * item.quantity);
+    return acc + ((subtotal * Number(item.discount_percent || 0)) / 100);
+  }, 0);
+});
+
+const netTaxableAmount = computed(() => {
+  return grossMerchandiseTotal.value + totalCustomizationFees.value - totalDiscountAmount.value;
+});
+
+const totalTaxAmount = computed(() => {
+  return form.items.reduce((acc, item) => {
+    const subtotal = (item.quantity * item.unit_price) + Number(item.customization_setup_cost || 0) + (Number(item.customization_unit_cost || 0) * item.quantity);
+    const lineDiscount = (subtotal * Number(item.discount_percent || 0)) / 100;
+    const taxable = subtotal - lineDiscount;
+    return acc + ((taxable * Number(item.gst_rate || 18)) / 100);
+  }, 0);
+});
+
+const grandTotal = computed(() => {
+  return Math.round(netTaxableAmount.value + totalTaxAmount.value);
+});
+
+const requiresManagerApproval = computed(() => {
+  return form.items.some(item => Number(item.discount_percent || 0) > 10);
+});
 
 const submitQuotation = () => {
   form.post('/quotations');

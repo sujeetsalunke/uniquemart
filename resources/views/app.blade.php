@@ -13,11 +13,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Scripts and Styles -->
-    @routes
     @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
     @inertiaHead
 </head>
-<body class="font-sans antialiased h-full text-slate-900 bg-slate-50 selection:bg-indigo-500 selection:text-white">
+<body class="font-sans antialiased h-full text-slate-900 bg-slate-50 selection:bg-emerald-500 selection:text-white">
     @inertia
 </body>
 </html>

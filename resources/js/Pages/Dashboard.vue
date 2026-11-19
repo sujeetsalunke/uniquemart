@@ -1,22 +1,22 @@
 <template>
   <AuthenticatedLayout>
     <div class="space-y-6">
-      <!-- Top Welcome Hero Banner -->
-      <div class="p-6 sm:p-8 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 rounded-3xl text-white shadow-xl relative overflow-hidden border border-slate-800">
+      <!-- Top Welcome Hero Banner (Light Enterprise SaaS) -->
+      <div class="p-6 sm:p-8 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/50 rounded-3xl shadow-xs relative overflow-hidden border border-emerald-100/90">
         <!-- Ambient Glow Elements -->
-        <div class="absolute -right-16 -top-16 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute right-40 -bottom-20 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -right-16 -top-16 w-64 h-64 bg-emerald-100/50 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute right-40 -bottom-20 w-64 h-64 bg-teal-100/40 rounded-full blur-3xl pointer-events-none"></div>
 
         <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold tracking-wide uppercase mb-3">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100/80 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold tracking-wide uppercase mb-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
               <span>B2B Pipeline Command Center</span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-heading">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight font-heading text-slate-900">
               Welcome back, {{ userName }} 👋
             </h1>
-            <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl leading-relaxed">
+            <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl leading-relaxed">
               Real-time snapshot of corporate gifting inquiries, telecaller follow-ups, and quotation proposals for {{ companyName }}.
             </p>
           </div>
@@ -30,7 +30,7 @@
               </UiButton>
             </Link>
             <Link href="/quotations/create">
-              <UiButton variant="dark" size="sm" class="border border-slate-700">
+              <UiButton variant="outline" size="sm">
                 <template #prefix><FilePlus class="w-4 h-4" /></template>
                 <span>Build Quote</span>
               </UiButton>

@@ -1,29 +1,29 @@
 <template>
   <aside
     :class="[
-      'bg-slate-950 text-slate-300 min-h-screen flex flex-col transition-all duration-300 relative z-30 shadow-2xl border-r border-slate-800/80',
+      'bg-white text-slate-700 min-h-screen flex flex-col transition-all duration-300 relative z-30 shadow-xs border-r border-slate-200/90 font-sans',
       isCollapsed ? 'w-20' : 'w-64',
     ]"
   >
     <!-- Brand Header -->
-    <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800/80 bg-slate-950/50 backdrop-blur-md">
+    <div class="h-16 flex items-center justify-between px-4 border-b border-slate-100 bg-white">
       <div v-if="!isCollapsed" class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-extrabold shadow-md shadow-emerald-600/30 font-heading">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-black shadow-sm shadow-emerald-600/20 font-heading">
           UM
         </div>
         <div>
-          <div class="font-extrabold text-white text-sm tracking-wide font-heading">UNIQUE MART</div>
-          <div class="text-[9px] text-emerald-400 font-bold uppercase tracking-widest">B2B Merchandise CRM</div>
+          <div class="font-black text-slate-900 text-sm tracking-wide font-heading">UNIQUE MART</div>
+          <div class="text-[9px] text-emerald-700 font-bold uppercase tracking-widest">B2B Merchandise CRM</div>
         </div>
       </div>
-      <div v-else class="w-9 h-9 mx-auto rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-extrabold shadow-md shadow-emerald-600/30 font-heading">
+      <div v-else class="w-9 h-9 mx-auto rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-black shadow-sm shadow-emerald-600/20 font-heading">
         UM
       </div>
 
       <!-- Collapse Toggle Button -->
       <button
         @click="toggleSidebar"
-        class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition-all border border-slate-800 focus:outline-none"
+        class="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-all border border-slate-200 focus:outline-none"
         :title="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
         :aria-label="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
       >
@@ -36,7 +36,7 @@
     <div class="flex-1 py-5 px-3 space-y-6 overflow-y-auto">
       <!-- Section 1: Main Workspace -->
       <div class="space-y-1">
-        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">
+        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading mb-1.5">
           Workspace
         </div>
 
@@ -44,13 +44,13 @@
           href="/dashboard"
           :title="isCollapsed ? 'Dashboard' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/dashboard'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <LayoutDashboard class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <LayoutDashboard :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url === '/dashboard' ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Dashboard</span>
         </Link>
 
@@ -58,23 +58,23 @@
           href="/followups"
           :title="isCollapsed ? 'Telecaller Desk' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/followups'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Headset class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Headset :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url === '/followups' ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="flex-1 flex items-center justify-between truncate font-heading">
             <span>Telecaller Desk</span>
-            <span class="px-1.5 py-0.5 bg-rose-500/90 text-white text-[9px] font-bold rounded-full tracking-wider animate-pulse">SLA</span>
+            <span class="px-1.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200/80 text-[9px] font-bold rounded-full tracking-wider animate-pulse">SLA</span>
           </span>
         </Link>
       </div>
 
       <!-- Section 2: Sales & Pipeline -->
       <div class="space-y-1">
-        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">
+        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading mb-1.5">
           Sales & Pipeline
         </div>
 
@@ -82,13 +82,13 @@
           href="/leads"
           :title="isCollapsed ? 'Leads Pipeline' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/leads')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <TrendingUp class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <TrendingUp :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/leads') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Leads Pipeline</span>
         </Link>
 
@@ -96,20 +96,20 @@
           href="/customers"
           :title="isCollapsed ? 'Customer Directory' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/customers'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Building2 class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Building2 :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url === '/customers' ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Customer Directory</span>
         </Link>
       </div>
 
       <!-- Section 3: Merchandise & Quotations -->
       <div class="space-y-1">
-        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">
+        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading mb-1.5">
           Merchandise & Quotes
         </div>
 
@@ -117,13 +117,13 @@
           href="/products/categories"
           :title="isCollapsed ? 'Product Categories' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/products/categories')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <FolderTree class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <FolderTree :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/products/categories') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Categories</span>
         </Link>
 
@@ -131,13 +131,13 @@
           href="/products"
           :title="isCollapsed ? 'Products Catalog' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/products' || $page.url === '/products/create'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Shirt class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Shirt :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', ($page.url === '/products' || $page.url === '/products/create') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Products Catalog</span>
         </Link>
 
@@ -145,13 +145,13 @@
           href="/customization-options"
           :title="isCollapsed ? 'Branding Options' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/customization-options'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Palette class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Palette :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url === '/customization-options' ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Branding Options</span>
         </Link>
 
@@ -159,20 +159,20 @@
           href="/quotations"
           :title="isCollapsed ? 'Quotations Engine' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/quotations')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <FileText class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <FileText :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/quotations') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Quotations Engine</span>
         </Link>
       </div>
 
       <!-- Section 4: Administration & Setup -->
       <div class="space-y-1">
-        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">
+        <div v-if="!isCollapsed" class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading mb-1.5">
           Admin & Setup
         </div>
 
@@ -180,13 +180,13 @@
           href="/team/users"
           :title="isCollapsed ? 'Users & Team' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/team/users')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Users class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Users :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/team/users') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Users & Team</span>
         </Link>
 
@@ -194,13 +194,13 @@
           href="/team/roles"
           :title="isCollapsed ? 'Roles & Permissions' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/team/roles')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <ShieldCheck class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <ShieldCheck :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/team/roles') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Roles & Matrix</span>
         </Link>
 
@@ -208,13 +208,13 @@
           href="/masters"
           :title="isCollapsed ? 'Master Configurator' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url === '/masters'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Sliders class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Sliders :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url === '/masters' ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Master Data</span>
         </Link>
 
@@ -222,13 +222,13 @@
           href="/settings/company"
           :title="isCollapsed ? 'Company Profile & Settings' : ''"
           :class="[
-            'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all select-none group',
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
             $page.url.startsWith('/settings')
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 font-semibold'
-              : 'hover:bg-slate-900 text-slate-400 hover:text-white',
+              ? 'bg-emerald-50 text-emerald-800 font-bold border-emerald-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
           ]"
         >
-          <Settings class="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+          <Settings :class="['w-4 h-4 shrink-0 transition-transform group-hover:scale-110', $page.url.startsWith('/settings') ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700']" />
           <span v-if="!isCollapsed" class="truncate font-heading">Company Settings</span>
         </Link>
       </div>
