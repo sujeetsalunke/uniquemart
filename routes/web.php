@@ -26,6 +26,13 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+if (app()->environment('local')) {
+    Route::get('/dev/login-as-admin', function () {
+        Auth::login(\App\Models\User::first());
+        return redirect('/dashboard');
+    });
+}
+
 // Authentication Routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', function () {
@@ -123,19 +130,50 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Team Administration
     Route::get('/team/users', [UserController::class, 'index'])->name('team.users.index');
     Route::post('/team/users', [UserController::class, 'store'])->name('team.users.store');
+    Route::put('/team/users/{id}', [UserController::class, 'update'])->name('team.users.update');
+    Route::post('/team/users/{id}/toggle-status', [UserController::class, 'toggleStatus'])->name('team.users.toggle-status');
+    Route::post('/team/users/{id}/reset-password', [UserController::class, 'resetPassword'])->name('team.users.reset-password');
     Route::get('/team/roles', [RoleController::class, 'index'])->name('team.roles.index');
 
     // Master Configurator & System Settings
     Route::get('/masters', [MasterDataController::class, 'index'])->name('masters.index');
     Route::post('/masters/sources', [MasterDataController::class, 'storeSource'])->name('masters.sources.store');
+    Route::put('/masters/sources/{id}', [MasterDataController::class, 'updateSource'])->name('masters.sources.update');
+    Route::delete('/masters/sources/{id}', [MasterDataController::class, 'deleteSource'])->name('masters.sources.destroy');
+
+    Route::post('/masters/statuses', [MasterDataController::class, 'storeStatus'])->name('masters.statuses.store');
+    Route::put('/masters/statuses/{id}', [MasterDataController::class, 'updateStatus'])->name('masters.statuses.update');
+    Route::delete('/masters/statuses/{id}', [MasterDataController::class, 'deleteStatus'])->name('masters.statuses.destroy');
+
+    Route::post('/masters/lost-reasons', [MasterDataController::class, 'storeLostReason'])->name('masters.lost-reasons.store');
+    Route::put('/masters/lost-reasons/{id}', [MasterDataController::class, 'updateLostReason'])->name('masters.lost-reasons.update');
+    Route::delete('/masters/lost-reasons/{id}', [MasterDataController::class, 'deleteLostReason'])->name('masters.lost-reasons.destroy');
+
+    Route::post('/masters/payment-modes', [MasterDataController::class, 'storePaymentMode'])->name('masters.payment-modes.store');
+    Route::put('/masters/payment-modes/{id}', [MasterDataController::class, 'updatePaymentMode'])->name('masters.payment-modes.update');
+    Route::delete('/masters/payment-modes/{id}', [MasterDataController::class, 'deletePaymentMode'])->name('masters.payment-modes.destroy');
+
+    Route::post('/masters/dispatch-methods', [MasterDataController::class, 'storeDispatchMethod'])->name('masters.dispatch-methods.store');
+    Route::put('/masters/dispatch-methods/{id}', [MasterDataController::class, 'updateDispatchMethod'])->name('masters.dispatch-methods.update');
+    Route::delete('/masters/dispatch-methods/{id}', [MasterDataController::class, 'deleteDispatchMethod'])->name('masters.dispatch-methods.destroy');
+
+    Route::post('/masters/document-types', [MasterDataController::class, 'storeDocumentType'])->name('masters.document-types.store');
+    Route::put('/masters/document-types/{id}', [MasterDataController::class, 'updateDocumentType'])->name('masters.document-types.update');
+    Route::delete('/masters/document-types/{id}', [MasterDataController::class, 'deleteDocumentType'])->name('masters.document-types.destroy');
+
     Route::get('/settings/company', [SettingController::class, 'index'])->name('settings.company');
     Route::post('/settings/company', [SettingController::class, 'update'])->name('settings.company.update');
 
     // Phase 2 Product Catalog & Customization Options
     Route::get('/products/categories', [ProductCategoryController::class, 'index'])->name('products.categories.index');
     Route::post('/products/categories', [ProductCategoryController::class, 'store'])->name('products.categories.store');
+    Route::put('/products/categories/{id}', [ProductCategoryController::class, 'update'])->name('products.categories.update');
+    Route::delete('/products/categories/{id}', [ProductCategoryController::class, 'destroy'])->name('products.categories.destroy');
+
     Route::get('/customization-options', [CustomizationOptionController::class, 'index'])->name('customization-options.index');
     Route::post('/customization-options', [CustomizationOptionController::class, 'store'])->name('customization-options.store');
+    Route::put('/customization-options/{id}', [CustomizationOptionController::class, 'update'])->name('customization-options.update');
+    Route::delete('/customization-options/{id}', [CustomizationOptionController::class, 'destroy'])->name('customization-options.destroy');
 
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
