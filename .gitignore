@@ -23,6 +23,8 @@ vendor/
 dist/
 build/
 out/
+public/hot
+public/storage
 *.log
 
 # IDE & Editor files
