@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SequenceService
 {
@@ -47,18 +48,20 @@ class SequenceService
                 ->lockForUpdate()
                 ->first();
 
+            $maxExisting = $this->resolveMaxExistingSequence($companyId, $prefix, $fiscalYear);
+
             if (! $counter) {
+                $nextSeq = max(1, $maxExisting + 1);
                 DB::table('sequence_counters')->insert([
                     'company_id' => $companyId,
                     'prefix' => $prefix,
                     'fiscal_year' => $fiscalYear,
-                    'last_sequence' => 1,
+                    'last_sequence' => $nextSeq,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $nextSeq = 1;
             } else {
-                $nextSeq = $counter->last_sequence + 1;
+                $nextSeq = max($counter->last_sequence + 1, $maxExisting + 1);
                 DB::table('sequence_counters')
                     ->where('id', $counter->id)
                     ->update([
@@ -69,5 +72,52 @@ class SequenceService
 
             return sprintf('%s/%s/%04d', strtoupper($prefix), $fiscalYear, $nextSeq);
         });
+    }
+
+    /**
+     * Resolve the highest sequence number already used in tables for given prefix and fiscal year.
+     */
+    protected function resolveMaxExistingSequence(int $companyId, string $prefix, string $fiscalYear): int
+    {
+        $prefix = strtoupper($prefix);
+        $pattern = "{$prefix}/{$fiscalYear}/%";
+
+        if ($prefix === 'QT' && Schema::hasTable('quotations')) {
+            return (int) DB::table('quotations')
+                ->where('company_id', $companyId)
+                ->where('quotation_number', 'like', $pattern)
+                ->pluck('quotation_number')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        if ($prefix === 'LD' && Schema::hasTable('leads')) {
+            return (int) DB::table('leads')
+                ->where('company_id', $companyId)
+                ->where('lead_code', 'like', $pattern)
+                ->pluck('lead_code')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        if ($prefix === 'CUST' && Schema::hasTable('customers')) {
+            return (int) DB::table('customers')
+                ->where('company_id', $companyId)
+                ->where('customer_code', 'like', $pattern)
+                ->pluck('customer_code')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        if ($prefix === 'OR' && Schema::hasTable('orders')) {
+            return (int) DB::table('orders')
+                ->where('company_id', $companyId)
+                ->where('order_number', 'like', $pattern)
+                ->pluck('order_number')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        return 0;
     }
 }

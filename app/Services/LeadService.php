@@ -31,9 +31,14 @@ class LeadService
             // Auto-generate Lead Code via concurrency-safe atomic sequence engine
             $code = $this->sequenceService->generate($companyId, 'LD');
 
+            $defaultSourceId = $data['source_id'] ?? DB::table('masters_lead_sources')->where('company_id', $companyId)->where('is_active', true)->value('id');
+            $defaultStatusId = $data['status_id'] ?? DB::table('masters_lead_statuses')->where('company_id', $companyId)->where('is_won', false)->where('is_lost', false)->orderBy('sort_order')->value('id');
+
             $lead = Lead::create(array_merge($data, [
                 'company_id' => $companyId,
                 'lead_code' => $code,
+                'source_id' => $defaultSourceId,
+                'status_id' => $defaultStatusId,
                 'owner_id' => $data['owner_id'] ?? Auth::id(),
             ]));
 
