@@ -36,6 +36,19 @@ out/
 *.swo
 *~
 
+# Testing & PHPUnit
+.phpunit.result.cache
+.phpunit.cache/
+
+# Composer & AI Tools
+.composer/
+.claude/
+.codex/
+.pi/
+boost.json
+composer.phar
+
 # AI Agent & Internal Folders
 .agents/
 .commandcode/
+_archive/

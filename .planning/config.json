@@ -1,0 +1,23 @@
+{
+  "project_name": "Unique Merchandise B2B CRM",
+  "version": "1.0",
+  "model_profile": "balanced",
+  "research": {
+    "enabled": false,
+    "mode": "ingest_specs"
+  },
+  "verification": {
+    "strict": true,
+    "plan_check": true,
+    "goal_backward": true
+  },
+  "git": {
+    "workflow": "direct",
+    "branch": "main"
+  },
+  "testing": {
+    "framework": "phpunit",
+    "test_command": "php artisan test",
+    "formatter_command": "vendor/bin/pint --dirty --format agent"
+  }
+}

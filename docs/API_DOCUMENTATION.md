@@ -1,0 +1,72 @@
+# API & Route Documentation
+
+- **Base URL:** `http://localhost:8080` / `https://crm.uniquemart.com`
+- **Protocol:** HTTP/2 over HTTPS (Inertia SPA & JSON Payloads)
+- **Authentication:** Laravel Session (Web) / Sanctum Token (API)
+- **Evidence:** `routes/web.php`, `app/Http/Controllers/*`
+
+---
+
+## 1. Authentication Endpoints
+
+| Method | Endpoint | Description | Auth Required | Parameters / Body |
+|---|---|---|---|---|
+| `GET` | `/login` | Render Login Page | Guest | None |
+| `POST` | `/login` | Authenticate User Session | Guest | `email` (string), `password` (string), `remember` (bool) |
+| `POST` | `/logout` | Invalidate Session | Yes | None |
+| `GET` | `/forgot-password` | Render Password Reset Request | Guest | None |
+| `GET` | `/profile/security` | Profile & Session Security View | Yes | None |
+| `POST` | `/profile/password` | Update User Password | Yes | `current_password`, `password`, `password_confirmation` |
+
+---
+
+## 2. Core Business Endpoints (Phase 0 - 2)
+
+### 2.1 Leads & Follow-ups
+| Method | Endpoint | Action | Key Parameters |
+|---|---|---|---|
+| `GET` | `/leads` | List all leads | Filters: `status_id`, `source_id`, `search` |
+| `POST` | `/leads` | Create a new lead | `contact_name`, `company_name`, `phone`, `email`, `source_id`, `status_id`, `estimated_value` |
+| `GET` | `/leads/{id}` | View lead detail | ID of lead (Note: requires route model binding fix to `{lead}`) |
+| `POST` | `/leads/{id}/followup` | Log a follow-up action | `scheduled_at`, `outcome`, `notes` |
+| `GET` | `/followups` | Telecaller follow-up desk | Date filters, completion status |
+
+### 2.2 Customers & Directory
+| Method | Endpoint | Action | Key Parameters |
+|---|---|---|---|
+| `GET` | `/customers` | List all customer accounts | Search, industry segment filter |
+| `POST` | `/customers` | Create a customer | `company_name`, `contact_person`, `phone`, `email`, `gstin`, `state_code` |
+
+### 2.3 Products & Customization Catalog
+| Method | Endpoint | Action | Key Parameters |
+|---|---|---|---|
+| `GET` | `/products` | List product catalog | Category filter, active status |
+| `GET` | `/products/create` | Render product creation form | None |
+| `POST` | `/products` | Store new product with variants & bulk pricing | `sku`, `name`, `category_id`, `hsn_code`, `gst_rate`, `base_cost`, `selling_price`, `variants[]`, `bulk_pricing[]` |
+| `GET` | `/products/categories` | List categories | Parent hierarchy |
+| `POST` | `/products/categories` | Create category | `name`, `slug`, `parent_id` |
+| `GET` | `/customization-options` | List branding methodologies | None |
+| `POST` | `/customization-options` | Create branding method | `name`, `type`, `setup_cost`, `unit_cost` |
+
+### 2.4 Quotations Proposal Engine
+| Method | Endpoint | Action | Key Parameters |
+|---|---|---|---|
+| `GET` | `/quotations` | List quotations | Status, date, customer filters |
+| `GET` | `/quotations/create` | Render quotation builder | None |
+| `POST` | `/quotations` | Generate new quotation | `customer_id` or `lead_id`, `valid_until`, `items[]` (quantities, discounts, customizations) |
+| `GET` | `/quotations/{id}` | View quotation details | Quotation ID |
+| `POST` | `/quotations/{id}/revision` | Clone quotation as new version | Quotation ID |
+
+---
+
+## 3. Administration & Configuration Endpoints
+
+| Method | Endpoint | Action |
+|---|---|---|
+| `GET` | `/team/users` | List system users and active employees |
+| `POST` | `/team/users` | Invite/create new user account with role |
+| `GET` | `/team/roles` | View roles and permission assignments |
+| `GET` | `/masters` | View and edit master lookup tables |
+| `POST` | `/masters/sources` | Add new lead source |
+| `GET` | `/settings/company` | View company profile and settings |
+| `POST` | `/settings/company` | Update company configuration and GST data |
