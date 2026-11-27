@@ -103,25 +103,37 @@
 
 ---
 
-## Phase 3: Order Management & Production Workflow
+## Phase 3: Order Management & Production Workflow (Active Track)
+
+> **Detailed Micro-Task Plan:** See [planning/PHASE3_TASKS.md](file:///Users/sujeetsalunke/Sites/unique/planning/PHASE3_TASKS.md)
 
 ### [TASK-007] Order Schema & State Machine
-
 - **Priority:** High
+- **Status:** Ready for Execution
 - **Acceptance Criteria:**
-    - [ ] Orders created from approved quotations with PO reference.
+    - [ ] `orders` and `order_items` tables created with full financial, PO, and delivery fields.
+    - [ ] Orders created from approved quotations with PO reference and atomic `ORD/26-27/0001` sequence.
     - [ ] Stage templates (Stock Item vs Custom Order) supported.
 
-### [TASK-008] Mandatory Customer Artwork Approval Gate
-
+### [TASK-008] Mandatory Customer Artwork Approval Gate (Hard Gate)
 - **Priority:** High
+- **Status:** Ready for Execution
 - **Acceptance Criteria:**
-    - [ ] Designer uploads artwork proof.
+    - [ ] Designer uploads artwork proof mockups with placement notes.
     - [ ] Customer confirmation evidence recorded before order can transition to "In Production".
+    - [ ] Hard gate blocks production transition for custom merchandise until client sign-off is verified.
 
-### [TASK-009] Dispatch Queue & Payments Ledger
-
+### [TASK-009] Dispatch Queue & Delivery Challan Engine
 - **Priority:** High
+- **Status:** Ready for Execution
 - **Acceptance Criteria:**
-    - [ ] Ready for Dispatch queue generates packing check and dispatch challans.
-    - [ ] Payment schedule (Advance % / Balance %) and payment receipts recorded with outstanding balance calculation.
+    - [ ] Ready for Dispatch queue generates packing check and dispatch challans (`DC/26-27/0001`).
+    - [ ] Courier tracking integration (`masters_dispatch_methods`) with consignment number.
+
+### [TASK-010] Payment Schedule & Receipts Ledger
+- **Priority:** High
+- **Status:** Ready for Execution
+- **Acceptance Criteria:**
+    - [ ] Payment schedule (Advance % / Balance %) and payment receipts recorded with UTR number.
+    - [ ] Live outstanding balance and payment status calculation.
+    - [ ] Pre-dispatch payment safety check.
