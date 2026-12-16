@@ -7,11 +7,12 @@
     <div class="max-w-md w-full relative z-10">
       <!-- Brand Logo Header -->
       <div class="text-center mb-8">
-        <div class="w-14 h-14 bg-gradient-to-tr from-emerald-600 to-teal-500 text-white rounded-2xl flex items-center justify-center font-black text-2xl mx-auto shadow-lg shadow-emerald-600/25 mb-4 border border-emerald-400/30 font-heading">
-          U
+        <div class="inline-block bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/80 mb-3">
+          <img src="/images/unique-world-logo.jpg" alt="Unique World Logo" class="h-16 w-auto mx-auto object-contain" />
         </div>
-        <h1 class="text-2xl font-black text-slate-900 tracking-tight font-heading">Unique Merchandise CRM</h1>
-        <p class="text-xs text-slate-500 mt-1">Sign in to access your B2B Workspace</p>
+        <UniqueStripe size="sm" :rounded="true" class="max-w-[220px] mx-auto mb-3" />
+        <h1 class="text-xl font-black text-slate-900 tracking-tight font-heading">Unique World CRM</h1>
+        <p class="text-xs text-slate-500 mt-1">B2B Corporate Gifting, Customized Uniforms & Merchandise</p>
       </div>
 
       <!-- Clean White Card -->
@@ -30,7 +31,7 @@
               v-model="form.email" 
               type="email" 
               required 
-              placeholder="admin@uniquemart.com" 
+              placeholder="admin@uniqueworld.com" 
               class="w-full px-4 py-3 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
             />
           </div>
@@ -94,6 +95,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useForm, Link } from '@inertiajs/vue3';
+import UniqueStripe from '@/Components/UniqueStripe.vue';
 
 const showPassword = ref(false);
 

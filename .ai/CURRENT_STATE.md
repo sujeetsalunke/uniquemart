@@ -1,5 +1,23 @@
 # Current System State & Audit Findings
 
+## Deployment and dependency review — 2026-12-08
+
+- Hostinger review was scoped to `uniqueworld.co.in`: its document root is `/home/<Hostinger account>/domains/uniqueworld.co.in/public_html`, currently containing Hostinger `default.php`. Web PHP 8.3 and the needed extensions are enabled. Default CLI PHP is 8.0.30; `/opt/alt/php83/usr/bin/php` is PHP 8.3.37 and works with Composer 2.9.8.
+- Repository checks: `php artisan test --compact` passed (129 tests, 1,038 assertions); `npm run build` passed with the locally preinstalled Vite 8.3.0; Composer and npm audits report zero advisories for the updated lockfiles.
+- `package-lock.json` selects patched Vite 8.3.3 and supporting patch releases. The npm archive fetch was blocked, so Vite 8.3.3 is not installed locally and the build was not rerun against that binary.
+- The reviewed release is live from `/home/<Hostinger account>/domains/uniqueworld.co.in/crm/releases/20261208`, outside `public_html`; Composer production dependencies are installed. Its `.env` has production-safe flags, owner-entered DB settings (values are not recorded here), a set `APP_KEY` (verified without displaying its value), and mode `0600`. The owner confirmed the database is CRM-only and backed up. All 22 migrations and production bootstrap completed. `/opt/alt/php83/usr/bin/php artisan system:go-live-check` and `system:verify` passed. The owner reports the first administrator was created. The compiled `public/build` assets are served from the target document root. DNS resolves to Hostinger `82.112.239.74`; the login page is live on HTTPS, HTTP redirects to HTTPS, and basic targeted exposure/header checks passed. `/storage` remains denied pending authenticated document downloads. Original `default.php` and the removed Vite hot marker have domain-scoped backups. Other Hostinger sites were not changed.
+- The repository working tree contains extensive pre-existing changes. Review and explicitly select the release contents before uploading; do not assume every local modification belongs in production.
+
+## Current audit note — 2026-12-05 (latest retest)
+
+Current evidence and limitations are in [`docs/audits/ERP_AUDIT.md`](../docs/audits/ERP_AUDIT.md), with issues in [`docs/audits/BUGS.md`](../docs/audits/BUGS.md). This section supersedes the earlier audit note below; older sections are historical snapshots and may describe outdated feature status.
+
+- Chrome retest: Admin and Telecaller sign-in; selected Telecaller allow/deny routes; Lead create with optional budget blank and edit/restore; customer-to-quotation handoff; quote/revision create; master create/edit; category create; branding option create/disable; product edit/restore; campaign draft save (0 sent); drip sequence create/pause (0 enrolled).
+- RBAC retest: Admin `leads.view` Company→Own save, Own→Company restore, reload confirmed Company. 12 roles / 105 permissions per role are visible. This was one persistence-path check, not exhaustive role coverage.
+- Automated evidence: `php artisan test` PASS (125 tests, 1,022 assertions; SQLite `:memory:`); `npm run build` PASS; `php artisan system:verify` PASS against MySQL `unique_crm` (0 pending migrations, 73 critical tables/columns verified, 21 route probes returned 200).
+- Synthetic audit rows were added to the user-designated test DB and remain there. No real communications, payments, external shipments, or legal acceptances were performed.
+- Do not treat old baseline counts or historical audit rows below as current measurements. Full single-form/role matrix coverage, MySQL integrity scans, tenant isolation, and external integrations remain unverified.
+
 - **Audit Date:** 17 November 2026
 - **Status:** Audit-Only Verified Baseline
 - **Audit Basis:** Repository inspection, static code analysis, test execution, Vite build analysis

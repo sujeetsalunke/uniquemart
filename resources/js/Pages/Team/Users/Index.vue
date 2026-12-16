@@ -146,9 +146,9 @@
                       type="button"
                       @click="resetUserPassword(user)"
                       class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] font-medium transition-all"
-                      title="Reset Password to Default"
+                      title="Send a password reset link"
                     >
-                      🔑 Reset PW
+                      ✉️ Reset Link
                     </button>
                   </div>
                 </td>
@@ -167,6 +167,9 @@
           </div>
 
           <form @submit.prevent="submitCreateUser" class="space-y-4 text-xs">
+            <div v-if="Object.keys(createForm.errors).length" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+              <p v-for="(msg, field) in createForm.errors" :key="field">{{ msg }}</p>
+            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Full Name *</label>
               <input v-model="createForm.name" type="text" required placeholder="e.g. Priya Sharma" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 text-slate-800" />
@@ -185,7 +188,7 @@
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Assign Role *</label>
                 <select v-model="createForm.role_id" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 text-slate-800">
-                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
+                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.display_name || r.name }}</option>
                 </select>
               </div>
             </div>
@@ -210,7 +213,7 @@
             </div>
 
             <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-[11px] text-emerald-800">
-              ℹ️ A new account will be provisioned with default initial password: <span class="font-mono font-bold">Password@123</span>
+              ℹ️ A time-limited password setup link will be emailed to this member. SMTP must be configured first.
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -235,6 +238,9 @@
           </div>
 
           <form @submit.prevent="submitEditUser" class="space-y-4 text-xs">
+            <div v-if="Object.keys(editForm.errors).length" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+              <p v-for="(msg, field) in editForm.errors" :key="field">{{ msg }}</p>
+            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Full Name *</label>
               <input v-model="editForm.name" type="text" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 text-slate-800" />
@@ -248,7 +254,7 @@
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Assigned Role *</label>
                 <select v-model="editForm.role_id" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 text-slate-800">
-                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
+                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.display_name || r.name }}</option>
                 </select>
               </div>
             </div>
@@ -322,12 +328,14 @@ const editForm = useForm({
 });
 
 const openCreateModal = () => {
+  createForm.clearErrors();
   createForm.reset();
-  createForm.role_id = props.roles[0]?.id || 1;
+  createForm.role_id = props.roles[0]?.id || '';
   showCreateModal.value = true;
 };
 
 const openEditModal = (user) => {
+  editForm.clearErrors();
   selectedUser.value = user;
   editForm.name = user.name;
   editForm.phone = user.phone || '';
@@ -365,7 +373,7 @@ const toggleUserStatus = (user) => {
 };
 
 const resetUserPassword = (user) => {
-  if (confirm(`Reset password for ${user.name} back to 'Password@123'?`)) {
+  if (confirm(`Send a time-limited password reset link to ${user.email}?`)) {
     router.post(`/team/users/${user.id}/reset-password`);
   }
 };

@@ -14,9 +14,17 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             SuperAdminUserSeeder::class,
+            RolePermissionSeeder::class,
             MasterDataSeeder::class,
-            Phase1SampleDataSeeder::class,
-            Phase2SampleDataSeeder::class,
+            UnifiedMasterDataSeeder::class,
+            WebsiteContentSeeder::class,
         ]);
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->call([
+                Phase1SampleDataSeeder::class,
+                Phase2SampleDataSeeder::class,
+            ]);
+        }
     }
 }

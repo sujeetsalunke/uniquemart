@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quotation extends Model
@@ -19,6 +20,9 @@ class Quotation extends Model
         'parent_quotation_id',
         'lead_id',
         'customer_id',
+        'bank_account_id',
+        'payment_mode_id',
+        'dispatch_method_id',
         'created_by_id',
         'quotation_number',
         'version_number',
@@ -55,6 +59,23 @@ class Quotation extends Model
         'is_igst' => 'boolean',
     ];
 
+    public function isInternallyCleared(): bool
+    {
+        return in_array($this->internal_approval_status, ['not_required', 'approved'], true);
+    }
+
+    public function canBeAcceptedByCustomer(): bool
+    {
+        return $this->canBeSharedWithCustomer() && $this->customer_acceptance !== 'accepted';
+    }
+
+    public function canBeSharedWithCustomer(): bool
+    {
+        return $this->isInternallyCleared()
+            && ! in_array($this->customer_acceptance, ['rejected', 'expired'], true)
+            && (! $this->valid_until || ! $this->valid_until->lt(today()));
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
@@ -80,6 +101,21 @@ class Quotation extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class, 'bank_account_id');
+    }
+
+    public function paymentMode(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMode::class, 'payment_mode_id');
+    }
+
+    public function dispatchMethod(): BelongsTo
+    {
+        return $this->belongsTo(DispatchMethod::class, 'dispatch_method_id');
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
@@ -93,5 +129,10 @@ class Quotation extends Model
     public function items(): HasMany
     {
         return $this->hasMany(QuotationItem::class);
+    }
+
+    public function order(): HasOne
+    {
+        return $this->hasOne(Order::class)->where('status', '!=', 'cancelled');
     }
 }

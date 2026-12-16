@@ -148,4 +148,83 @@ class Phase0Test extends TestCase
         $response = $this->get('/leads/'.$foreignLead->id);
         $response->assertStatus(404);
     }
+
+    public function test_inactive_user_cannot_login(): void
+    {
+        $this->user->update(['status' => 'inactive']);
+
+        $response = $this->post('/login', [
+            'email' => 'admin@uniquemart.com',
+            'password' => 'Password@123',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_cross_company_reporting_manager_is_rejected(): void
+    {
+        $otherCompany = Company::create([
+            'name' => 'Foreign Corp',
+            'slug' => 'foreign-corp',
+            'email' => 'admin@foreign.com',
+            'phone' => '9000000001',
+            'status' => 'active',
+        ]);
+
+        $role = Role::where('name', 'sales_executive')->first() ?? Role::first();
+
+        $foreignManager = User::create([
+            'company_id' => $otherCompany->id,
+            'role_id' => $role->id,
+            'name' => 'Foreign Manager',
+            'email' => 'mgr@foreign.com',
+            'password' => bcrypt('Password@123'),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($this->user);
+
+        $response = $this->post('/team/users', [
+            'name' => 'New Local Rep',
+            'email' => 'localrep@uniquemart.com',
+            'role_id' => $role->id,
+            'reporting_manager_id' => $foreignManager->id,
+        ]);
+
+        $response->assertSessionHasErrors('reporting_manager_id');
+    }
+
+    public function test_company_settings_validation_rejects_invalid_hex_and_email(): void
+    {
+        $this->actingAs($this->user);
+
+        $response = $this->post('/settings/company', [
+            'email' => 'not-an-email',
+            'theme_primary_color' => 'invalid-color',
+        ]);
+
+        $response->assertSessionHasErrors(['email', 'theme_primary_color']);
+    }
+
+    public function test_master_models_enforce_tenancy_scope(): void
+    {
+        $otherCompany = Company::create([
+            'name' => 'Other Master Corp',
+            'slug' => 'other-master-corp',
+            'email' => 'admin@othermaster.com',
+            'phone' => '9000000002',
+            'status' => 'active',
+        ]);
+
+        \App\Models\Fabric::create([
+            'company_id' => $otherCompany->id,
+            'name' => 'Foreign Silk',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->user);
+
+        $this->assertNull(\App\Models\Fabric::where('name', 'Foreign Silk')->first());
+    }
 }

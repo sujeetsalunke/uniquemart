@@ -23,16 +23,34 @@ class Lead extends Model
         'customer_id',
         'lead_code',
         'contact_name',
+        'designation',
         'company_name',
         'phone',
+        'alternate_phone',
         'whatsapp_number',
         'email',
+        'gst_number',
+        'address',
         'city',
         'state_code',
+        'pincode',
+        'industry',
+        'product_category_inquiry',
+        'moq',
+        'is_existing_customer',
+        'is_sample_request',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
         'requirement_description',
         'transferred_from_user_id',
         'transfer_reason',
         'priority',
+        'lead_priority',
+        'lead_score',
+        'lead_grade',
+        'score_breakdown',
+        'score_updated_at',
         'estimated_value',
         'next_followup_at',
         'last_contacted_at',
@@ -42,6 +60,12 @@ class Lead extends Model
     ];
 
     protected $casts = [
+        'is_existing_customer' => 'boolean',
+        'is_sample_request' => 'boolean',
+        'moq' => 'integer',
+        'lead_score' => 'integer',
+        'score_breakdown' => 'array',
+        'score_updated_at' => 'datetime',
         'next_followup_at' => 'datetime',
         'last_contacted_at' => 'datetime',
         'sla_breached_at' => 'datetime',
@@ -95,6 +119,16 @@ class Lead extends Model
         return $this->hasMany(Quotation::class);
     }
 
+    public function items(): HasMany
+    {
+        return $this->hasMany(LeadItem::class, 'lead_id');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(LeadAttachment::class, 'lead_id')->latest();
+    }
+
     /**
      * Check if lead has breached the < 2h SLA clock requirement.
      */
@@ -109,5 +143,20 @@ class Lead extends Model
         }
 
         return $this->created_at && $this->created_at->diffInHours(now()) >= 2;
+    }
+
+    public function emailLogs(): HasMany
+    {
+        return $this->hasMany(EmailLog::class)->latest();
+    }
+
+    public function whatsappMessages(): HasMany
+    {
+        return $this->hasMany(WhatsappMessage::class)->orderBy('id');
+    }
+
+    public function dripEnrollments(): HasMany
+    {
+        return $this->hasMany(DripEnrollment::class)->latest();
     }
 }

@@ -19,9 +19,13 @@ class PublicQuotationController extends Controller
                 'customer',
                 'lead',
                 'createdBy',
+                'bankAccount',
+                'paymentMode',
+                'dispatchMethod',
                 'items.product',
                 'items.variant',
                 'items.customizationOption',
+                'items.printPosition',
             ])
             ->where('acceptance_token', $token)
             ->firstOrFail();
@@ -42,14 +46,28 @@ class PublicQuotationController extends Controller
             ->where('acceptance_token', $token)
             ->firstOrFail();
 
+        if (in_array($quotation->customer_acceptance, ['accepted', 'rejected', 'expired'], true)) {
+            return back()->with('error', 'This quotation has already been finalized and cannot be modified.');
+        }
+        if ($quotation->valid_until && $quotation->valid_until->lt(today())) {
+            return back()->with('error', 'This quotation has expired. Please request a revised quotation.');
+        }
+        if (! $quotation->isInternallyCleared()) {
+            return back()->with('error', 'This quotation is not available for acceptance.');
+        }
+
         $validated = $request->validate([
             'signatory_name' => 'required|string|max:191',
         ]);
 
-        $quotationService->acceptQuotation($quotation, [
-            'signatory_name' => $validated['signatory_name'],
-            'channel' => 'web_portal',
-        ]);
+        try {
+            $quotationService->acceptQuotation($quotation, [
+                'signatory_name' => $validated['signatory_name'],
+                'channel' => 'web_portal',
+            ]);
+        } catch (\DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         return back()->with('success', 'Quotation accepted successfully! Our production team will contact you shortly.');
     }
@@ -63,8 +81,12 @@ class PublicQuotationController extends Controller
             ->where('acceptance_token', $token)
             ->firstOrFail();
 
+        if (in_array($quotation->customer_acceptance, ['accepted', 'rejected', 'expired'], true)) {
+            return back()->with('error', 'This quotation has already been finalized and cannot be modified.');
+        }
+
         $validated = $request->validate([
-            'reason' => 'required|string|max:1000',
+            'reason' => 'required|string|max:255',
         ]);
 
         $quotationService->rejectQuotation($quotation, $validated['reason']);

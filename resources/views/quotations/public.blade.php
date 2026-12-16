@@ -44,6 +44,17 @@
         </div>
         @endif
 
+        @if(session('error') || $errors->any())
+        <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold space-y-1 shadow-xs">
+            @if(session('error'))
+                <p>⚠️ {{ session('error') }}</p>
+            @endif
+            @foreach($errors->all() as $err)
+                <p>• {{ $err }}</p>
+            @endforeach
+        </div>
+        @endif
+
         <!-- Proposal Status Banner -->
         <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-5">
@@ -70,6 +81,10 @@
                     @elseif($quotation->customer_acceptance === 'rejected')
                         <div class="px-4 py-2 bg-rose-100 border border-rose-300 text-rose-800 text-xs font-bold rounded-2xl flex items-center gap-2">
                             <span>✕</span> Revision Requested / Declined
+                        </div>
+                    @elseif(! $quotation->canBeAcceptedByCustomer())
+                        <div class="px-4 py-2 bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold rounded-2xl">
+                            This proposal is currently unavailable for acceptance.
                         </div>
                     @else
                         <div class="flex items-center gap-2">
@@ -134,9 +149,14 @@
                             <td class="px-6 py-4">
                                 <p class="font-bold text-slate-900 text-sm">{{ $item->product_name_snapshot }}</p>
                                 <p class="text-[11px] text-slate-400 font-mono mt-0.5">SKU: {{ $item->sku_snapshot }}</p>
+                                @if($item->print_position_name)
+                                    <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 bg-sky-50 text-sky-700 text-[10px] rounded-md border border-sky-100 font-semibold mr-1">
+                                        <span>Placement:</span> {{ $item->print_position_name }}
+                                    </div>
+                                @endif
                                 @if($item->customization_setup_cost > 0 || $item->customization_unit_cost > 0)
                                     <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] rounded-md border border-emerald-100 font-semibold">
-                                        <span>🎨 Branding:</span> Setup ₹{{ number_format($item->customization_setup_cost, 2) }} + ₹{{ number_format($item->customization_unit_cost, 2) }}/unit
+                                        <span>Branding:</span> Setup ₹{{ number_format($item->customization_setup_cost, 2) }} + ₹{{ number_format($item->customization_unit_cost, 2) }}/unit
                                     </div>
                                 @endif
                             </td>
@@ -153,7 +173,17 @@
 
             <!-- Price Breakdown Summary -->
             <div class="p-6 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row justify-between gap-6">
-                <div class="text-xs text-slate-500 max-w-sm space-y-1">
+                <div class="text-xs text-slate-500 max-w-sm space-y-1.5">
+                    @if($quotation->paymentMode || $quotation->dispatchMethod)
+                        <div class="flex flex-wrap gap-3 pb-1 text-[11px] text-slate-700">
+                            @if($quotation->paymentMode)
+                                <span><strong>Payment Mode:</strong> {{ $quotation->paymentMode->name }}</span>
+                            @endif
+                            @if($quotation->dispatchMethod)
+                                <span><strong>Dispatch:</strong> {{ $quotation->dispatchMethod->name }}</span>
+                            @endif
+                        </div>
+                    @endif
                     <p class="font-bold text-slate-800">Commercial Terms:</p>
                     <p>{!! nl2br(e($quotation->terms_and_conditions_snapshot)) !!}</p>
                 </div>

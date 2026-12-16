@@ -15,9 +15,16 @@
           </p>
         </div>
 
-        <!-- Overdue SLA Alert Indicator -->
-        <div v-if="overdueCount > 0" class="flex items-center gap-2">
-          <UiBadge variant="danger" size="md" dot>
+        <!-- Overdue SLA Alert & Search -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="w-64">
+            <UiInput
+              v-model="searchQuery"
+              placeholder="Search client, phone, telecaller..."
+              :prefixIcon="Search"
+            />
+          </div>
+          <UiBadge v-if="overdueCount > 0" variant="danger" size="md" dot>
             {{ overdueCount }} Overdue Follow-up(s)
           </UiBadge>
         </div>
@@ -71,10 +78,10 @@
                 <!-- Scheduled Time Column -->
                 <td class="px-6 py-4">
                   <p class="font-bold text-slate-900 font-heading text-xs sm:text-sm">
-                    {{ item.scheduled_at }}
+                    {{ formatDateTime(item.scheduled_at) }}
                   </p>
                   <span v-if="item.completed_at" class="text-[10px] text-emerald-600 font-mono block mt-0.5">
-                    Completed at {{ item.completed_at }}
+                    Completed at {{ formatDateTime(item.completed_at) }}
                   </span>
                 </td>
 
@@ -129,13 +136,13 @@
                       <Phone class="w-3.5 h-3.5" />
                     </a>
 
-                    <!-- Direct WhatsApp Nudge -->
+                    <!-- Quick WhatsApp Follow-up (Pillar 8 Dynamic Template) -->
                     <a
-                      v-if="item.lead?.phone"
-                      :href="`https://wa.me/${cleanPhone(item.lead.phone)}?text=Hello%20${encodeURIComponent(item.lead.contact_name)},%20following%20up%20regarding%20your%20inquiry%20${item.lead.lead_code}`"
+                      v-if="item.lead?.phone || item.lead?.whatsapp_number"
+                      :href="getWhatsAppFollowupUrl(item)"
                       target="_blank"
                       class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                      title="Send WhatsApp Follow-up Nudge"
+                      title="Send WhatsApp Follow-up Template"
                     >
                       <MessageSquare class="w-3.5 h-3.5" />
                     </a>
@@ -180,6 +187,9 @@
         maxWidth="md"
       >
         <form @submit.prevent="submitCompleteOutcome" class="space-y-4">
+          <div v-if="Object.keys(completeForm.errors).length" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+            <p v-for="(msg, field) in completeForm.errors" :key="field">• {{ msg }}</p>
+          </div>
           <!-- Call Outcome Selector -->
           <UiSelect
             v-model="completeForm.outcome"
@@ -234,12 +244,13 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, Link } from '@inertiajs/vue3';
+import { useForm, usePage, Link } from '@inertiajs/vue3';
 import {
   Phone,
   MessageSquare,
   CheckCircle2,
   ArrowRight,
+  Search,
 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import UiButton from '@/Components/Ui/UiButton.vue';
@@ -251,9 +262,34 @@ import UiSelect from '@/Components/Ui/UiSelect.vue';
 
 const props = defineProps({
   followups: { type: Array, default: () => [] },
+  whatsappTemplates: { type: Array, default: () => [] },
 });
 
+const page = usePage();
+const companyName = computed(() => page.props.auth?.user?.company?.name || 'Unique World');
+
+const getWhatsAppFollowupUrl = (item) => {
+  const phone = item.lead?.whatsapp_number || item.lead?.phone || '';
+  const digits = phone.replace(/[^0-9]/g, '');
+  const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
+  const tmpl = props.whatsappTemplates.find(t => t.code === 'FOLLOWUP_REMINDER') || props.whatsappTemplates[0];
+  let msg = '';
+  if (tmpl) {
+    msg = tmpl.template_body
+      .replaceAll('{contact_name}', item.lead?.contact_name || 'Client')
+      .replaceAll('{company_name}', companyName.value)
+      .replaceAll('{client_company}', item.lead?.company_name || '')
+      .replaceAll('{quote_code}', item.lead?.lead_code || '')
+      .replaceAll('{lead_code}', item.lead?.lead_code || '')
+      .replaceAll('{inquiry}', item.lead?.product_category_inquiry || 'corporate merchandise');
+  } else {
+    msg = `Hello ${item.lead?.contact_name || 'Client'}, greetings from ${companyName.value}! Following up regarding your inquiry ${item.lead?.lead_code || ''}...`;
+  }
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+};
+
 const activeTab = ref('overdue');
+const searchQuery = ref('');
 const showCompleteModal = ref(false);
 const selectedFollowup = ref(null);
 
@@ -270,18 +306,70 @@ const tabs = [
   { id: 'completed', name: 'Completed Calls', badgeVariant: 'success' },
 ];
 
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+const endOfToday = () => {
+  const d = new Date();
+  d.setHours(23, 59, 59, 999);
+  return d;
+};
+
 const overdueCount = computed(() => {
-  return props.followups.filter((f) => f.outcome === 'pending').length;
+  const start = startOfToday();
+  return props.followups.filter((f) => f.outcome === 'pending' && new Date(f.scheduled_at) < start).length;
 });
 
 const getTabFollowups = (tabId) => {
   if (tabId === 'completed') {
     return props.followups.filter((f) => f.outcome !== 'pending');
   }
-  return props.followups.filter((f) => f.outcome === 'pending');
+  const start = startOfToday();
+  const end = endOfToday();
+  const pending = props.followups.filter((f) => f.outcome === 'pending');
+
+  if (tabId === 'overdue') {
+    return pending.filter((f) => new Date(f.scheduled_at) < start);
+  }
+  if (tabId === 'today') {
+    return pending.filter((f) => {
+      const dt = new Date(f.scheduled_at);
+      return dt >= start && dt <= end;
+    });
+  }
+  return pending.filter((f) => new Date(f.scheduled_at) > end);
 };
 
-const currentTabFollowups = computed(() => getTabFollowups(activeTab.value));
+const formatDateTime = (dt) => {
+  if (!dt) return '—';
+  const d = new Date(dt);
+  if (Number.isNaN(d.getTime())) return dt;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+};
+
+const currentTabFollowups = computed(() => {
+  const list = getTabFollowups(activeTab.value);
+  if (!searchQuery.value.trim()) return list;
+  const q = searchQuery.value.toLowerCase();
+  return list.filter((item) => {
+    const company = (item.lead?.company_name || '').toLowerCase();
+    const contact = (item.lead?.contact_name || '').toLowerCase();
+    const code = (item.lead?.lead_code || '').toLowerCase();
+    const phone = (item.lead?.phone || '').toLowerCase();
+    const caller = (item.action_by_name || '').toLowerCase();
+    return company.includes(q) || contact.includes(q) || code.includes(q) || phone.includes(q) || caller.includes(q);
+  });
+});
 
 function cleanPhone(phone) {
   if (!phone) return '';
@@ -289,6 +377,7 @@ function cleanPhone(phone) {
 }
 
 function openCompleteModal(item) {
+  completeForm.clearErrors();
   selectedFollowup.value = item;
   completeForm.outcome = 'called_connected';
   completeForm.notes = '';

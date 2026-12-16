@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-figtree), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-primary: #121316;
+  --color-primary-soft: #F1F2F5;
+  --color-secondary: #5D5E61;
+  --color-tertiary: #AAABAE;
+  --color-surface-2: #F3F5F7;
+  --color-ink: #181A1C;
+  --color-ink-2: #66686D;
+  --color-line: #E2E4E7;
+  --color-inverse: #1C1E20;
+
+  --color-brand-sky: #0077B6;
+  --color-brand-blue: #0077B6;
+  --color-brand-blue-soft: #E6F4FA;
+  --color-brand-red: #D32027;
+  --color-brand-red-soft: #FDECEC;
+  --color-brand-green: #159A49;
+  --color-brand-green-soft: #E8F7EE;
+  --color-brand-amber: #F5B800;
+  --color-brand-gold: #F5B800;
+  --color-brand-gold-soft: #FFF8DB;
+}
+
+:root {
+  --brand-sky: #0077B6;
+  --brand-red: #D32027;
+  --brand-green: #159A49;
+  --brand-amber: #F5B800;
+  --surface-bg: #FFFFFF;
+  --surface-card: #FFFFFF;
+  --surface-soft: #F3F5F7;
+  --ink-primary: #181A1C;
+  --ink-body: #5D5E61;
+  --ink-muted: #66686D;
+  --border-hairline: #E2E4E7;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-primary);
+    background-color: var(--surface-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+  }
+
+  button, a, input, select, textarea {
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #0077B6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

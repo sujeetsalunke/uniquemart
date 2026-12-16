@@ -1,5 +1,9 @@
 # API & Route Documentation
 
+## Current audit note — 2026-12-05
+
+The live navigation and `routes/web.php` expose Inertia web flows for leads/follow-ups, customers, catalog/branding, quotations, orders/production/dispatch/payments, team/roles, masters/settings, marketing, reports, and audit logs. The audit opened representative read-only pages; it did not submit state-changing routes, test every route response, or verify external integrations. Refer to [`docs/audits/ERP_AUDIT.md`](audits/ERP_AUDIT.md) for the checked screens and limits.
+
 - **Base URL:** `http://localhost:8080` / `https://crm.uniquemart.com`
 - **Protocol:** HTTP/2 over HTTPS (Inertia SPA & JSON Payloads)
 - **Authentication:** Laravel Session (Web) / Sanctum Token (API)

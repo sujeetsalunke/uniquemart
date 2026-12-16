@@ -14,7 +14,7 @@
             </span>
           </div>
           <p class="text-xs text-slate-500 mt-1">
-            Generated on {{ new Date(quotation.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) }} • Valid until {{ quotation.valid_until }}
+            Generated on {{ new Date(quotation.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) }} • Valid until {{ quotation.valid_until ? new Date(quotation.valid_until).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A' }}
           </p>
         </div>
 
@@ -38,14 +38,42 @@
             <span>Create Revision (v{{ quotation.version_number + 1 }})</span>
           </Link>
 
-          <a
-            :href="`https://wa.me/?text=Dear%20Client,%20please%20review%20your%20commercial%20proposal%20${quotation.quotation_number}%20here:%20${encodeURIComponent(publicUrl)}`"
+          <a v-if="canShare"
+            :href="whatsappShareUrl"
             target="_blank"
             class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center gap-1.5 font-heading"
           >
             <Share2 class="w-4 h-4" />
-            <span>Share on WhatsApp</span>
+            <span>Share link</span>
           </a>
+          <button v-if="can('whatsapp', 'create')" type="button" :disabled="!canShare"
+            class="px-3.5 py-2 bg-emerald-700 text-white font-bold rounded-xl text-xs disabled:opacity-40"
+            @click="showWhatsappModal = true">Send WhatsApp</button>
+
+          <button
+            v-if="can('email', 'create') && canShare"
+            type="button"
+            @click="showEmailModal = true"
+            class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-1.5 font-heading"
+          >
+            <Mail class="w-4 h-4" />
+            <span>Send Email</span>
+          </button>
+
+          <Link
+            v-if="quotation.order"
+            :href="`/orders/${quotation.order.id}`"
+            class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-sky-600/20 flex items-center gap-1.5 font-heading"
+          >
+            <span>View Order {{ quotation.order.order_number }}</span>
+          </Link>
+          <Link
+            v-else-if="quotation.customer_acceptance === 'accepted' && can('orders', 'create')"
+            :href="`/orders/create?quotation_id=${quotation.id}`"
+            class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-sky-600/20 flex items-center gap-1.5 font-heading"
+          >
+            <span>Convert to Confirmed Order →</span>
+          </Link>
         </div>
       </div>
 
@@ -201,7 +229,7 @@
               {{ quotation.customer?.company_name || quotation.lead?.company_name || quotation.lead?.contact_name || 'Corporate Client' }}
             </div>
             <div class="text-slate-600 mt-1">Contact: {{ quotation.customer?.contact_person || quotation.lead?.contact_name }}</div>
-            <div class="text-slate-500 mt-0.5">GSTIN: <span class="font-mono">{{ quotation.customer?.gstin || quotation.lead?.gstin || 'Unregistered' }}</span></div>
+            <div class="text-slate-500 mt-0.5">GSTIN: <span class="font-mono">{{ quotation.customer?.gstin || quotation.lead?.gst_number || 'Unregistered' }}</span></div>
           </div>
 
           <div class="text-left md:text-right">
@@ -235,6 +263,9 @@
                 <td class="py-3 px-3">
                   <div class="font-bold text-slate-900 font-heading">{{ item.product_name_snapshot }}</div>
                   <div class="text-[10px] text-slate-400 font-mono">SKU: {{ item.sku_snapshot }}</div>
+                  <div v-if="item.print_position_name" class="text-[10px] text-blue-700 font-bold mt-0.5">
+                    📍 Placement: {{ item.print_position_name }}
+                  </div>
                   <div v-if="item.customization_setup_cost > 0 || item.customization_unit_cost > 0" class="text-[10px] text-emerald-700 mt-0.5">
                     + Branding: Setup ₹{{ Number(item.customization_setup_cost).toLocaleString() }} + ₹{{ Number(item.customization_unit_cost).toLocaleString() }}/pc
                   </div>
@@ -276,8 +307,90 @@
             </div>
           </div>
         </div>
+
+        <!-- Commercial Terms & Bank Settlement Info -->
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div v-if="bankAccount" class="p-4 bg-emerald-50/60 border border-emerald-100 rounded-2xl flex flex-col justify-between gap-2">
+            <div>
+              <div class="font-bold text-emerald-900 font-heading">Settlement Bank Account (Pillar 6)</div>
+              <div class="text-slate-600 mt-1">
+                <strong>{{ bankAccount.bank_name }}</strong> • A/c: <span class="font-mono font-bold">{{ bankAccount.account_number }}</span><br/>
+                IFSC: <span class="font-mono font-bold">{{ bankAccount.ifsc_code }}</span> ({{ bankAccount.branch_name }})
+              </div>
+            </div>
+            <span v-if="bankAccount.upi_id" class="px-2.5 py-1 bg-white border border-emerald-200 rounded-xl font-bold font-mono text-emerald-800 text-[10px] self-start shadow-2xs">
+              UPI: {{ bankAccount.upi_id }}
+            </span>
+          </div>
+
+          <div class="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-2">
+            <div class="font-bold text-slate-900 font-heading">Commercial Delivery & Terms</div>
+            <div class="text-slate-600 space-y-1">
+              <div><strong>Payment Mode:</strong> {{ quotation.payment_mode?.name || 'Standard 50% Advance with PO, Balance on Dispatch' }}</div>
+              <div><strong>Dispatch Logistics:</strong> {{ quotation.dispatch_method?.name || 'Standard Commercial Transport / Courier' }}</div>
+              <div><strong>Quote Validity:</strong> Valid until {{ quotation.valid_until ? new Date(quotation.valid_until).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A' }}</div>
+              <div v-if="quotation.terms_and_conditions_snapshot" class="pt-1.5 mt-1.5 border-t border-slate-200/70 whitespace-pre-line text-[11px] text-slate-600">
+                <strong>Terms &amp; Conditions:</strong><br />{{ quotation.terms_and_conditions_snapshot }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="whatsappLogs.length" class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+        <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">WhatsApp Delivery History</h3>
+        <div class="divide-y divide-slate-100 text-xs">
+          <div v-for="log in whatsappLogs" :key="log.id" class="py-2.5 flex items-center justify-between gap-4">
+            <div>
+              <p class="font-bold text-slate-900">To: {{ log.phone_number }}</p>
+              <p v-if="log.error_message" class="text-rose-700">{{ log.error_message }}</p>
+            </div>
+            <div class="text-right">
+              <span class="font-bold uppercase text-slate-700">{{ log.status === 'sent' ? 'Accepted by Meta' : log.status }}</span>
+              <p v-if="log.read_at || log.delivered_at || log.sent_at" class="text-[10px] text-slate-500">
+                {{ new Date(log.read_at || log.delivered_at || log.sent_at).toLocaleString('en-IN') }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Email History Card -->
+      <div v-if="emailLogs.length" class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+        <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">Email Dispatch History ({{ emailLogs.length }})</h3>
+        <div class="divide-y divide-slate-100 text-xs">
+          <div v-for="log in emailLogs" :key="log.id" class="py-2.5 flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-900 truncate">{{ log.subject }}</p>
+              <p class="text-[11px] text-slate-500">To: {{ log.to_email }} • By {{ log.sender?.name || 'System' }}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <span :class="['px-2 py-0.5 rounded-full text-[10px] font-bold uppercase', log.status === 'sent' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700']">{{ log.status }}</span>
+              <p class="text-[10px] text-slate-400 mt-0.5">{{ log.sent_at ? new Date(log.sent_at).toLocaleString('en-IN') : '' }}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+
+    <SendEmailModal
+      :show="showEmailModal"
+      @close="showEmailModal = false"
+      :templates="emailTemplates"
+      :defaultTo="quotation.customer?.email || quotation.lead?.email || ''"
+      defaultCategory="quotation_send"
+      :quotationId="quotation.id"
+      :leadId="quotation.lead_id"
+      :customerId="quotation.customer_id"
+      :defaultAttachQuotation="true"
+      :mergeVars="{
+        customer_name: clientName,
+        quotation_number: quotation.quotation_number,
+        grand_total: Number(quotation.total_amount || 0).toLocaleString('en-IN'),
+        public_quote_url: publicUrl,
+        company_name: $page.props.auth?.user?.company?.name || 'Unique World',
+      }"
+    />
+    <SendQuotationWhatsappModal :show="showWhatsappModal" :quotation="quotation" @close="showWhatsappModal = false" />
   </AuthenticatedLayout>
 </template>
 
@@ -293,20 +406,63 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Mail,
 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import SendEmailModal from '@/Components/SendEmailModal.vue';
+import SendQuotationWhatsappModal from '@/Components/SendQuotationWhatsappModal.vue';
+import { usePermissions } from '@/composables/usePermissions';
+import { canShareQuotation } from '@/composables/useQuotationSharing';
+
+const { can } = usePermissions();
 
 const props = defineProps({
   quotation: { type: Object, required: true },
+  bankAccount: { type: Object, default: null },
+  whatsappTemplates: { type: Array, default: () => [] },
+  emailTemplates: { type: Array, default: () => [] },
+  emailLogs: { type: Array, default: () => [] },
+  whatsappLogs: { type: Array, default: () => [] },
 });
 
 const copied = ref(false);
+const showEmailModal = ref(false);
+const showWhatsappModal = ref(false);
+const canShare = computed(() => canShareQuotation(props.quotation));
 
 const publicUrl = computed(() => {
   if (typeof window !== 'undefined') {
     return `${window.location.origin}/q/${props.quotation.acceptance_token}`;
   }
   return `/q/${props.quotation.acceptance_token}`;
+});
+
+const clientName = computed(() => {
+  return props.quotation.customer?.contact_person || props.quotation.lead?.contact_name || 'Valued Client';
+});
+
+const clientPhone = computed(() => {
+  const phone = props.quotation.customer?.phone || props.quotation.lead?.whatsapp_number || props.quotation.lead?.phone || '';
+  const digits = phone.replace(/[^0-9]/g, '');
+  return digits.length === 10 ? `91${digits}` : digits;
+});
+
+const whatsappMessage = computed(() => {
+  const tmpl = props.whatsappTemplates.find(t => t.code === 'QUOTE_SHARED');
+  if (tmpl) {
+    const rendered = tmpl.template_body
+      .replaceAll('{contact_name}', clientName.value)
+      .replaceAll('{quote_code}', props.quotation.quotation_number)
+      .replaceAll('{company_name}', props.quotation.company?.name || 'Unique World')
+      .replaceAll('{quote_link}', publicUrl.value);
+    if (!/\{[a-z_]+\}/i.test(rendered)) return rendered;
+  }
+  return `Dear ${clientName.value}, please review your commercial proposal ${props.quotation.quotation_number} here: ${publicUrl.value}`;
+});
+
+const whatsappShareUrl = computed(() => {
+  const phoneParam = clientPhone.value ? `${clientPhone.value}` : '';
+  return `https://wa.me/${phoneParam}?text=${encodeURIComponent(whatsappMessage.value)}`;
 });
 
 const copyLink = () => {

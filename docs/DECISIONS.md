@@ -1,6 +1,10 @@
 
 # Architecture Decision Records (ADRs)
 
+## Audit evidence note — 2026-12-05
+
+The latest read-only implementation audit and module ratings are in [`docs/audits/ERP_AUDIT.md`](audits/ERP_AUDIT.md). They record current UI/code evidence and open risks; they are not approvals for proposed architecture changes and do not supersede these ADRs.
+
 
 - **Standard:** MADR / Nygard format
 - **Authority:** Binding project architectural decisions

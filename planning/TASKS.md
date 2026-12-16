@@ -2,6 +2,14 @@
 
 # Prioritized Task Backlog
 
+## P1 quotation sharing and webhook — 2026-12-16
+
+- [x] Require internal clearance for public acceptance and sharing.
+- [x] Verify webhook signatures and company scope; exempt only the webhook from CSRF.
+- [x] Add quotation list email and WhatsApp actions with permission checks and PDF template support.
+- [x] Run local regression tests and build the CRM assets.
+- [ ] Verify the approved document template and signed delivery callbacks with Meta in an authorized environment before release.
+
 ## Rules
 
 - Every task has an ID, owner/agent, priority, acceptance criteria and status.
@@ -9,6 +17,14 @@
 - Do not mark complete without evidence.
 - **Status:** Backlog ready for Phase 0 stabilization & implementation kickoff
 - **Standard:** Atomic, test-driven tasks with explicit acceptance criteria
+
+## Mandatory 5-Step Verification & Testing Protocol
+Every single change, enhancement, or phase MUST pass all 5 steps before marking complete:
+1. **Real MySQL Database Migration:** Run `php artisan migrate:status` and `php artisan migrate --force` on the live MySQL database (`unique_crm`). Zero pending migrations allowed.
+2. **Automated Feature & Unit Tests:** Run `php artisan test` (must achieve 100% pass rate, 0 failures).
+3. **End-to-End System & Live Route Audit:** Run `php artisan system:verify` (verifies live MySQL connection, table/column presence, eager-loaded Eloquent queries, and probes authenticated HTTP GET requests on all core screens).
+4. **Frontend Production Build:** Run `npm run build` (must compile cleanly with 0 syntax or Vite errors).
+5. **Language Compliance Audit:** Automatic verification confirming zero Marathi/Devanagari characters in codebase (`app/`, `resources/`, `routes/`).
 
 ## Backlog
 
@@ -27,13 +43,58 @@
 
 ## In progress
 
-- None
+### Hostinger deployment — `uniqueworld.co.in`
 
-## Phase 0: Stabilization & Foundation Hardening
+- Status: `Live on uniqueworld.co.in; DNS, HTTPS login, and targeted HTTP security checks verified; post-cutover follow-ups remain`
+- Scope: Dedicated CRM release in the `uniqueworld.co.in` Hostinger site slot only; preserve every other website and shared hosting setting.
+- Acceptance criteria:
+  - [x] Remove unsafe shared-database, blind `public_html` move, and sample-seed instructions from the Hostinger deployment guide.
+  - [x] Stage the reviewed release and Composer production dependencies in the domain-only release folder; preserve the current public root.
+  - [x] Create a restrictive production `.env` template with blank app key and placeholder DB settings.
+  - [x] Document a dedicated database, secret handling, non-public app files, preview checks, and rollback.
+  - [x] Confirm target document root, web PHP 8.3, required extensions, and version-specific PHP 8.3 / Composer 2 CLI commands in hPanel.
+  - [x] Owner confirmed the CRM-only database and backup before migration.
+  - [x] Review the 21 production migrations; run `migrate --force` and `ProductionBootstrapSeeder --force` after approval.
+  - [x] Pass CLI go-live readiness check (APP_KEY, writable folders, DB connectivity, 22 migrations, production debug policy).
+  - [x] Owner reports the first Super Admin was created; no credentials recorded.
+  - [x] Pass `system:verify` after adding the sessions migration and supporting production releases without frontend source.
+  - [x] Update only the root `@` A record to Hostinger and verify DNS resolves to `82.112.239.74`.
+  - [x] Verify HTTP-to-HTTPS redirect, HTTPS login response, security headers/cookie flags, and targeted private-path denial.
+  - [ ] Implement authenticated downloads for CRM documents currently linked under `/storage/...`; direct storage remains blocked.
+- Risks: Shared plan has other active websites; DNS and filesystem changes must remain scoped to the `uniqueworld.co.in` site.
+- Verification: `php artisan test --compact` passed (129 tests, 1,038 assertions); `npm run build` passed using the preinstalled Vite 8.3.0 binary; `composer audit --no-dev --locked`, `composer check-platform-reqs --no-dev`, and `npm audit` passed. Lockfile selects patched Vite 8.3.3, but local package archive installation was blocked, so the build has not yet been rerun with that binary. See `docs/HOSTINGER_DEPLOYMENT.md`.
 
-## Done
+## Completed Modules
 
-- None
+- **[MODULE-4] Phase 0–2 System Enhancements & Multi-Product Lead Integration** ✅
+  - **Lead → Customer Conversion Mapping:** Mapped `lead.gst_number` → `customers.gstin`, `lead.address` → `billing_address`/`shipping_address`, `lead.pincode` → `customers.pincode`, and `lead.designation` → `customer_contacts.designation` in `LeadService::convertToCustomer`.
+  - **Lead 1-Click Edit Modal:** Added comprehensive modal in `Leads/Show.vue` with `PUT /leads/{lead}` route, syncing `lead_items`, auto-updating summary and MOQ, with complete activity logging.
+  - **Quotation Commercials Persistence:** Added `bank_account_id`, `payment_mode_id`, `dispatch_method_id` to `quotations`, and `print_position_id`, `print_position_name` to `quotation_items`. Loaded on Quotation Show and styled on DomPDF.
+  - **Product Table UOM & Fabric Persistence:** Added `uom` (string 16) and `fabric_id` (foreign key) to `products` table, with UI controls and index badges.
+  - **Subcategories Hierarchy & Grouping:** Seeded standard corporate gifting parent & child categories; grouped via `<optgroup>` across Product Create, Product Index Filter, and Lead Inquiries.
+  - **Multi-Product Inquiries (`lead_items`):** Created `lead_items` table, dynamic repeater in Add/Edit modals, 360° breakdown card, and auto-population into Quotation Studio line items.
+  - **Testing & Verification:** 6 new automated tests in `ComprehensiveSystemEnhancementsTest.php`; 52/52 tests passing (355 assertions). Frontend compiled cleanly in 733ms. 0 Devanagari characters in codebase.
+
+- **[MODULE-3] Unified Masters Hub & 8-Pillar Foundation** ✅
+  - Architectural Plan: [planning/MODULE3_UNIFIED_MASTERS_PLAN.md](file:///Users/sujeetsalunke/Sites/unique/planning/MODULE3_UNIFIED_MASTERS_PLAN.md)
+  - 15 relational master tables created with foreign-key multi-tenancy (`company_id`).
+  - 8 Business Pillars implemented: Pipeline, Apparel & Products, Branding, Production & Job-Work, Inventory & Packaging, Finance & Banking, Logistics & Dispatch, Templates & Legal.
+  - 15 Eloquent Models with type casting and active scopes.
+  - Robust `MasterDataController` with `Rule::unique` tenant-scoped validation, auto HSN/GST rate splitting, and referential integrity protection.
+  - Interactive Unified Masters Hub UI (`Masters/Index.vue`) with tabbed 8-pillar navigation, sub-pills, search filters, and context-aware modals.
+  - Sidebar updated with "Unified Masters" under Admin & Setup with "8 Pillars" badge.
+  - 12 new feature tests added (`UnifiedMastersTest.php`); full test suite passes with 100% success rate (38 tests, 228 assertions).
+  - 0 Devanagari characters in codebase; production build compiled in 631ms with 0 errors.
+
+- **[MODULE-1] Brand Identity & Dynamic Multi-Color Theme Engine** ✅
+  - Embedded Unique World logo, 4-color stripe (`#0284C7`, `#DC2626`, `#16A34A`, `#F59E0B`), favicon, and Admin Theme Picker with live instant reflection.
+  - Zero Devanagari in software code/UI.
+- **[MODULE-2] Human-Touch Lead Management & Seamless Quotation Bridge** ✅
+  - 10 B2B business fields added to `leads` table and validated via `StoreLeadRequest`.
+  - 3-section Enterprise Add Lead Modal with smart defaults and WhatsApp auto-copy.
+  - Interactive 360° Lead Profile with 1-click WhatsApp, clipboard copy tooltips, and linked quotations.
+  - Seamless Lead-to-Quotation pre-fill bridge (`/quotations/create?lead_id=...`).
+  - 26 passing automated tests (164 assertions). Full build passed.
 
 ### [TASK-001] Atomic Sequence Generator & FY Calculation Engine
 

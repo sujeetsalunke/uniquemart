@@ -34,23 +34,23 @@
           leave-to-class="opacity-0 -translate-y-2"
         >
           <UiAlert
-            v-if="$page.props.flash?.success"
+            v-if="$page.props.flash?.success || $page.props.flash?.status"
             key="flash-success"
             variant="success"
             title="Success"
             class="mb-4"
           >
-            {{ $page.props.flash.success }}
+            {{ $page.props.flash.success || $page.props.flash.status }}
           </UiAlert>
 
           <UiAlert
-            v-if="$page.props.flash?.error"
+            v-if="$page.props.flash?.error || $page.props.errors?.error"
             key="flash-error"
             variant="error"
             title="Error Notice"
             class="mb-4"
           >
-            {{ $page.props.flash.error }}
+            {{ $page.props.flash?.error || $page.props.errors?.error }}
           </UiAlert>
         </TransitionGroup>
 

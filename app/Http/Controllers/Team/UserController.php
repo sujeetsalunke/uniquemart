@@ -9,6 +9,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -16,6 +19,7 @@ class UserController extends Controller
 {
     public function index(): Response
     {
+        $this->ensurePermission('users', 'view');
         $companyId = Auth::user()->company_id;
         $users = User::where('company_id', $companyId)
             ->with(['role', 'employee.reportingManager', 'company'])
@@ -34,6 +38,9 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $this->ensurePermission('users', 'create');
+        $companyId = Auth::user()->company_id;
+
         $validated = $request->validate([
             'name' => 'required|string|max:191',
             'email' => 'required|email|max:191|unique:users,email',
@@ -41,10 +48,13 @@ class UserController extends Controller
             'role_id' => 'required|exists:roles,id',
             'department' => 'nullable|string|max:64',
             'designation' => 'nullable|string|max:64',
-            'reporting_manager_id' => 'nullable|exists:users,id',
+            'reporting_manager_id' => ['nullable', Rule::exists('users', 'id')->where('company_id', $companyId)],
         ]);
 
-        $companyId = Auth::user()->company_id;
+        $targetRole = Role::findOrFail($validated['role_id']);
+        if ($targetRole->name === 'super_admin' && Auth::user()?->role?->name !== 'super_admin') {
+            abort(403, 'Only a Super Admin can assign the Super Admin role.');
+        }
 
         $user = User::create([
             'company_id' => $companyId,
@@ -52,7 +62,7 @@ class UserController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'password' => Hash::make('Password@123'),
+            'password' => Hash::make(Str::random(64)),
             'status' => 'active',
         ]);
 
@@ -65,11 +75,28 @@ class UserController extends Controller
             'joining_date' => now()->toDateString(),
         ]);
 
-        return back()->with('success', 'Employee account created successfully! Default password is Password@123');
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable $exception) {
+            Employee::where('user_id', $user->id)->delete();
+            $user->delete();
+
+            return back()->withErrors(['email' => 'Password setup email could not be sent. Check SMTP settings; no account was created.']);
+        }
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            Employee::where('user_id', $user->id)->delete();
+            $user->delete();
+
+            return back()->withErrors(['email' => __($status).' No account was created.']);
+        }
+
+        return back()->with('success', "Employee account created. A password setup link was sent to {$user->email}.");
     }
 
     public function update(Request $request, $id)
     {
+        $this->ensurePermission('users', 'update');
         $companyId = Auth::user()->company_id;
         $user = User::where('company_id', $companyId)->findOrFail($id);
 
@@ -79,8 +106,13 @@ class UserController extends Controller
             'role_id' => 'required|exists:roles,id',
             'department' => 'nullable|string|max:64',
             'designation' => 'nullable|string|max:64',
-            'reporting_manager_id' => 'nullable|exists:users,id',
+            'reporting_manager_id' => ['nullable', Rule::exists('users', 'id')->where('company_id', $companyId)],
         ]);
+
+        $targetRole = Role::findOrFail($validated['role_id']);
+        if ($targetRole->name === 'super_admin' && Auth::user()?->role?->name !== 'super_admin') {
+            abort(403, 'Only a Super Admin can assign the Super Admin role.');
+        }
 
         $user->name = $validated['name'];
         $user->phone = $validated['phone'] ?? null;
@@ -101,6 +133,7 @@ class UserController extends Controller
 
     public function toggleStatus($id)
     {
+        $this->ensurePermission('users', 'update');
         if (Auth::id() == $id) {
             return back()->withErrors(['error' => 'Security Guard: You cannot deactivate your own active session account!']);
         }
@@ -117,13 +150,42 @@ class UserController extends Controller
 
     public function resetPassword($id)
     {
+        $this->ensurePermission('users', 'update');
         $companyId = Auth::user()->company_id;
         $user = User::where('company_id', $companyId)->findOrFail($id);
 
-        $user->password = Hash::make('Password@123');
-        $user->save();
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable $exception) {
+            return back()->withErrors(['email' => 'Password reset email could not be sent. Check SMTP settings and try again.']);
+        }
 
-        return back()->with('success', "Password for {$user->name} has been reset to default 'Password@123'.");
+        if ($status !== Password::RESET_LINK_SENT) {
+            return back()->withErrors(['email' => __($status)]);
+        }
+
+        return back()->with('success', "A password reset link was sent to {$user->email}.");
+    }
+
+    public function updateTargets(Request $request, $id)
+    {
+        $this->ensurePermission('users', 'update');
+        $companyId = Auth::user()->company_id;
+        $user = User::where('company_id', $companyId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'daily_calls_target' => 'required|integer|min:1|max:500',
+            'daily_interested_target' => 'required|integer|min:1|max:200',
+            'monthly_quotations_target' => 'required|integer|min:1|max:1000',
+            'monthly_revenue_target' => 'required|numeric|min:0',
+        ]);
+
+        \App\Models\EmployeeTarget::updateOrCreate(
+            ['company_id' => $companyId, 'user_id' => $user->id],
+            $validated
+        );
+
+        return back()->with('success', "Performance targets updated for {$user->name}.");
     }
 }
 

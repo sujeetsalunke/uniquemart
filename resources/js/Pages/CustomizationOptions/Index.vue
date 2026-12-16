@@ -136,6 +136,9 @@
           </div>
 
           <form @submit.prevent="submitOption" class="space-y-4 text-xs">
+            <div v-if="Object.keys(form.errors).length" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+              <p v-for="(msg, field) in form.errors" :key="field">• {{ msg }}</p>
+            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Technique Name *</label>
               <input

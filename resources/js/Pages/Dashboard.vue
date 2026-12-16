@@ -1,6 +1,16 @@
 <template>
   <AuthenticatedLayout>
-    <div class="space-y-6">
+    <TelecallerDashboard
+      v-if="roleName === 'telecaller'"
+      :userName="userName"
+      :stats="stats"
+      :untouchedSlaLeads="untouched_sla_leads"
+      :urgentFollowups="urgent_followups"
+      :telecallerMetrics="telecaller_metrics"
+      :targetProgress="targetProgress"
+      :leaderboard="leaderboard"
+    />
+    <div v-else class="space-y-6">
       <!-- Top Welcome Hero Banner (Light Enterprise SaaS) -->
       <div class="p-6 sm:p-8 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/50 rounded-3xl shadow-xs relative overflow-hidden border border-emerald-100/90">
         <!-- Ambient Glow Elements -->
@@ -152,17 +162,36 @@
                     {{ item.lead?.company_name || item.lead?.contact_name }}
                   </p>
                   <p class="text-[11px] text-slate-500 mt-0.5 truncate">
-                    <span class="font-medium text-emerald-700">{{ item.scheduled_at }}</span>
+                    <span class="font-medium text-emerald-700">{{ formatDateTime(item.scheduled_at) }}</span>
                     <span v-if="item.lead?.phone"> • {{ item.lead?.phone }}</span>
                   </p>
                 </div>
 
-                <Link :href="`/leads/${item.lead_id}`">
-                  <UiButton variant="outline" size="xs">
-                    <template #prefix><Headset class="w-3.5 h-3.5" /></template>
-                    <span>Follow up</span>
-                  </UiButton>
-                </Link>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <a
+                    v-if="item.lead?.phone"
+                    :href="`tel:${item.lead.phone}`"
+                    class="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-[10px] font-bold border border-sky-200"
+                    title="Call Client"
+                  >
+                    Call
+                  </a>
+                  <a
+                    v-if="item.lead?.whatsapp_number || item.lead?.phone"
+                    :href="`https://wa.me/${String(item.lead.whatsapp_number || item.lead.phone).replace(/[^0-9]/g, '').length === 10 ? '91' + String(item.lead.whatsapp_number || item.lead.phone).replace(/[^0-9]/g, '') : String(item.lead.whatsapp_number || item.lead.phone).replace(/[^0-9]/g, '')}`"
+                    target="_blank"
+                    class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-bold border border-emerald-200"
+                    title="Chat on WhatsApp"
+                  >
+                    WA
+                  </a>
+                  <Link :href="`/leads/${item.lead_id}`">
+                    <UiButton variant="outline" size="xs">
+                      <template #prefix><Headset class="w-3.5 h-3.5" /></template>
+                      <span>Follow up</span>
+                    </UiButton>
+                  </Link>
+                </div>
               </div>
 
               <div v-if="!urgentFollowups.length" class="py-8 text-center text-slate-400 text-xs italic">
@@ -199,6 +228,87 @@
               </Link>
             </div>
           </UiCard>
+
+          <!-- Personal Targets & Operations Snapshot -->
+          <UiCard
+            :title="roleName === 'telecaller' ? 'My Daily Calling Targets' : 'My Targets &amp; Operations'"
+            :subtitle="roleName === 'telecaller' ? 'Daily calls &amp; quotation conversion progress' : 'Daily call progress &amp; live order pipeline'"
+          >
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <div class="flex justify-between font-semibold text-slate-700">
+                  <span>Daily Calls Completed</span>
+                  <span class="font-mono text-slate-900">{{ targetProgress.daily_calls_done }} / {{ targetProgress.daily_calls_target }}</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    class="h-full bg-emerald-500 rounded-full"
+                    :style="{ width: `${Math.min(100, Math.round((targetProgress.daily_calls_done / Math.max(1, targetProgress.daily_calls_target)) * 100))}%` }"
+                  ></div>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                <div class="flex justify-between font-semibold text-slate-700">
+                  <span>Monthly Quotations</span>
+                  <span class="font-mono text-slate-900">{{ targetProgress.monthly_quotes_done }} / {{ targetProgress.monthly_quotes_target }}</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    class="h-full bg-sky-500 rounded-full"
+                    :style="{ width: `${Math.min(100, Math.round((targetProgress.monthly_quotes_done / Math.max(1, targetProgress.monthly_quotes_target)) * 100))}%` }"
+                  ></div>
+                </div>
+              </div>
+
+              <div v-if="roleName !== 'telecaller'" class="grid grid-cols-3 gap-2 pt-1 text-center">
+                <div class="p-2 rounded-xl bg-sky-50 border border-sky-100">
+                  <p class="text-[10px] font-bold text-sky-700">Confirmed</p>
+                  <p class="text-sm font-extrabold text-sky-900">{{ opsSnapshot.orders_confirmed }}</p>
+                </div>
+                <div class="p-2 rounded-xl bg-amber-50 border border-amber-100">
+                  <p class="text-[10px] font-bold text-amber-700">Production</p>
+                  <p class="text-sm font-extrabold text-amber-900">{{ opsSnapshot.production_pending }}</p>
+                </div>
+                <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-100">
+                  <p class="text-[10px] font-bold text-indigo-700">Dispatch</p>
+                  <p class="text-sm font-extrabold text-indigo-900">{{ opsSnapshot.dispatch_pending }}</p>
+                </div>
+              </div>
+              <div v-else class="grid grid-cols-2 gap-2 pt-1">
+                <Link href="/followups" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-center font-bold text-emerald-800 text-[11px]">
+                  Start Calling Queue →
+                </Link>
+                <a href="/products/catalog/pdf" target="_blank" class="p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-center font-bold text-sky-800 text-[11px]">
+                  Share Catalog PDF
+                </a>
+              </div>
+            </div>
+          </UiCard>
+
+          <!-- Monthly Team Leaderboard -->
+          <UiCard v-if="leaderboard.length" title="Monthly Team Leaderboard" subtitle="Top performers by closed order value">
+            <div class="divide-y divide-slate-100 text-xs">
+              <div
+                v-for="(rep, idx) in leaderboard"
+                :key="rep.id"
+                class="py-2.5 flex items-center justify-between gap-2"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                    {{ idx + 1 }}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="font-bold text-slate-900 truncate">{{ rep.name }}</p>
+                    <p class="text-[10px] text-slate-500">{{ rep.won_leads }} won • {{ rep.calls_done }} calls</p>
+                  </div>
+                </div>
+                <span class="font-mono font-bold text-emerald-700 shrink-0">
+                  ₹{{ Number(rep.revenue || 0).toLocaleString('en-IN') }}
+                </span>
+              </div>
+            </div>
+          </UiCard>
         </div>
       </div>
     </div>
@@ -223,8 +333,13 @@ import UiButton from '@/Components/Ui/UiButton.vue';
 import UiBadge from '@/Components/Ui/UiBadge.vue';
 import UiCard from '@/Components/Ui/UiCard.vue';
 import UiStatsCard from '@/Components/Ui/UiStatsCard.vue';
+import TelecallerDashboard from '@/Components/TelecallerDashboard.vue';
 
 const props = defineProps({
+  roleName: {
+    type: String,
+    default: 'admin',
+  },
   stats: {
     type: Object,
     default: () => ({
@@ -242,6 +357,33 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  untouched_sla_leads: {
+    type: Array,
+    default: () => [],
+  },
+  telecaller_metrics: {
+    type: Object,
+    default: () => ({ overdue_followups: 0, due_today_followups: 0, untouched_count: 0 }),
+  },
+  opsSnapshot: {
+    type: Object,
+    default: () => ({ orders_confirmed: 0, production_pending: 0, dispatch_pending: 0 }),
+  },
+  targetProgress: {
+    type: Object,
+    default: () => ({
+      daily_calls_done: 0,
+      daily_calls_target: 20,
+      monthly_quotes_done: 0,
+      monthly_quotes_target: 25,
+      monthly_revenue_done: 0,
+      monthly_revenue_target: 500000,
+    }),
+  },
+  leaderboard: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const page = usePage();
@@ -250,4 +392,18 @@ const userName = computed(() => page.props.auth?.user?.name || 'System User');
 const companyName = computed(() => page.props.auth?.user?.company?.name || 'Unique Mart');
 const recentLeads = computed(() => props.recent_leads || []);
 const urgentFollowups = computed(() => props.urgent_followups || []);
+
+const formatDateTime = (dt) => {
+  if (!dt) return '—';
+  const d = new Date(dt);
+  if (Number.isNaN(d.getTime())) return dt;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+};
 </script>

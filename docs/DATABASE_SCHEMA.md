@@ -1,6 +1,10 @@
 
 # Database Schema & Entity Relationships
 
+## Current audit note — 2026-12-05
+
+phpMyAdmin structure view showed 74 InnoDB tables and 449 rows in the populated local MySQL database. The migration-based table inventory is in [`docs/audits/DATABASE_TABLES.md`](audits/DATABASE_TABLES.md). Older sections below contain stale schema recommendations and missing-table claims; current migrations include order, channel, marketing, reporting-support, and document tables. No destructive or data-integrity queries were run against the populated database.
+
 - **Database Engine:** MySQL 8.0 (InnoDB) target / SQLite (in-memory test isolation)
 - **Status:** Verified from Migrations & DDL Audit
 - **Primary Source:** `database/migrations/*`, `_archive/planning_and_tasks/CRM_ARCH_PLAN.md`

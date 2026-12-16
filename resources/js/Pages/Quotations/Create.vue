@@ -27,7 +27,36 @@
         </Link>
       </div>
 
+      <!-- Pre-filled Inbound Lead Bridge Alert Banner -->
+      <div v-if="initialLead" class="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs shadow-2xs">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
+            <FileCheck class="w-4 h-4" />
+          </div>
+          <div>
+            <div class="font-bold text-slate-900 font-heading text-sm">
+              Pre-filled from Lead: {{ initialLead.lead_code }} • {{ initialLead.company_name || initialLead.contact_name }}
+            </div>
+            <div class="text-slate-600 mt-0.5">
+              Contact: <span class="font-semibold text-slate-800">{{ initialLead.contact_name }}</span> ({{ initialLead.phone }})
+              <span v-if="initialLead.product_category_inquiry"> • Inquiry: <span class="font-semibold text-emerald-800">{{ initialLead.product_category_inquiry }}</span></span>
+              <span v-if="initialLead.moq"> • Target MOQ: <span class="font-semibold text-slate-800">{{ initialLead.moq }} pcs</span></span>
+            </div>
+            <div v-if="initialLead.requirement_description" class="text-slate-600 text-[11px] mt-1.5 bg-white/90 p-2 rounded-lg border border-emerald-200/70">
+              <span class="font-semibold text-slate-700">Requirement Notes:</span> {{ initialLead.requirement_description }}
+            </div>
+          </div>
+        </div>
+        <span class="inline-flex items-center px-3 py-1 bg-white border border-emerald-300 rounded-xl font-bold text-emerald-800 text-[11px] shrink-0 self-start sm:self-auto shadow-2xs">
+          Active Lead Bridge ✓
+        </span>
+      </div>
+
       <form @submit.prevent="submitQuotation">
+        <div v-if="Object.keys(form.errors).length" class="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+          <p class="font-bold">Please fix the following quotation errors:</p>
+          <p v-for="(msg, field) in form.errors" :key="field">• {{ msg }}</p>
+        </div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <!-- Left Main Column (8 cols): Client Selection & Line Items -->
           <div class="lg:col-span-8 space-y-6">
@@ -280,13 +309,42 @@
                         class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-emerald-500 font-bold"
                       />
                     </div>
+
+                    <!-- Print / Branding Position (from Master Pillar 3) -->
+                    <div v-if="item.customization_option_id && printPositions.length > 0" class="sm:col-span-12 bg-emerald-50/60 p-2.5 rounded-xl border border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold text-emerald-900 font-heading">📍 Branding Print Position:</span>
+                        <select
+                          v-model="item.print_position_id"
+                          class="px-2.5 py-1 bg-white border border-emerald-200 rounded-lg text-xs text-slate-800 font-semibold focus:border-emerald-500"
+                        >
+                          <option :value="null">-- Standard Default Position --</option>
+                          <option v-for="pos in printPositions" :key="pos.id" :value="pos.id">
+                            {{ pos.name }} (Max: {{ pos.max_print_width_cm }}x{{ pos.max_print_height_cm }} cm)
+                          </option>
+                        </select>
+                      </div>
+                      <span class="text-[10px] text-emerald-700 italic">Branding position printed on work-order</span>
+                    </div>
                   </div>
 
                   <!-- Item Line Summary Footer -->
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/50 text-[11px] text-slate-500">
-                    <div class="flex items-center gap-3">
-                      <span>HSN: <strong class="text-slate-800">{{ item.hsn_code }}</strong></span>
-                      <span>GST: <strong class="text-slate-800">{{ item.gst_rate }}%</strong></span>
+                    <div class="flex items-center gap-3 flex-wrap">
+                      <span>HSN: <strong class="text-slate-800 font-mono">{{ item.hsn_code }}</strong></span>
+                      <span>GST: <strong class="text-slate-800 font-bold">{{ item.gst_rate }}%</strong></span>
+                      <div v-if="taxSlabs && taxSlabs.length > 0" class="flex items-center gap-1">
+                        <span class="text-[10px] text-slate-400">Override Slab:</span>
+                        <select
+                          @change="applyTaxSlab(index, $event.target.value)"
+                          class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] text-slate-700"
+                        >
+                          <option value="">Catalog Default</option>
+                          <option v-for="ts in taxSlabs" :key="ts.id" :value="ts.id">
+                            {{ ts.hsn_code }} ({{ ts.gst_rate }}% - {{ ts.description }})
+                          </option>
+                        </select>
+                      </div>
                       <span v-if="item.customization_setup_cost > 0" class="text-emerald-700 font-medium">
                         Setup Fee: ₹{{ item.customization_setup_cost }} • Print: ₹{{ item.customization_unit_cost }}/pc
                       </span>
@@ -306,7 +364,7 @@
                 <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs font-heading">
                   3
                 </div>
-                <h3 class="font-bold text-slate-900 text-sm font-heading">Commercial Terms & Proposal Validity</h3>
+                <h3 class="font-bold text-slate-900 text-sm font-heading">Commercial Terms, Banking & Proposal Validity</h3>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -320,8 +378,60 @@
                   />
                 </div>
 
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Settlement Bank Account (Pillar 6)</label>
+                  <select
+                    v-model="form.bank_account_id"
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500 font-semibold"
+                  >
+                    <option v-for="ba in bankAccounts" :key="ba.id" :value="ba.id">
+                      {{ ba.bank_name }} - {{ ba.account_number }} ({{ ba.account_title }}) {{ ba.is_primary ? '★ Primary' : '' }}
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Payment Mode / Terms (Pillar 6)</label>
+                  <select
+                    v-model="form.payment_mode_id"
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500"
+                  >
+                    <option value="">-- Standard B2B Advance & Balance --</option>
+                    <option v-for="pm in paymentModes" :key="pm.id" :value="pm.id">
+                      {{ pm.name }}
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Dispatch & Delivery Method (Pillar 7)</label>
+                  <select
+                    v-model="form.dispatch_method_id"
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500"
+                  >
+                    <option value="">-- Standard Courier / Transport --</option>
+                    <option v-for="dm in dispatchMethods" :key="dm.id" :value="dm.id">
+                      {{ dm.name }}
+                    </option>
+                  </select>
+                </div>
+
                 <div class="md:col-span-2">
-                  <label class="block font-semibold text-slate-700 mb-1">Standard Terms & Conditions Snapshot</label>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="font-semibold text-slate-700">Standard Terms & Conditions Snapshot</label>
+                    <div v-if="termsPresets && termsPresets.length > 0" class="flex items-center gap-1.5">
+                      <span class="text-[10px] text-slate-400 font-heading">Load Terms Preset:</span>
+                      <select
+                        @change="applyTermsPreset($event.target.value)"
+                        class="px-2 py-1 text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg font-semibold focus:outline-none"
+                      >
+                        <option value="">-- Choose Terms Preset --</option>
+                        <option v-for="t in termsPresets" :key="t.id" :value="t.terms_content">
+                          {{ t.title }} {{ t.is_default ? '(Default)' : '' }}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
                   <textarea
                     v-model="form.terms_and_conditions"
                     rows="3"
@@ -443,7 +553,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import {
   ArrowLeft,
   Plus,
@@ -459,38 +569,92 @@ const props = defineProps({
   customers: { type: Array, default: () => [] },
   products: { type: Array, default: () => [] },
   customizationOptions: { type: Array, default: () => [] },
+  initialLead: { type: Object, default: null },
+  initialCustomerId: { type: Number, default: null },
+  taxSlabs: { type: Array, default: () => [] },
+  termsPresets: { type: Array, default: () => [] },
+  bankAccounts: { type: Array, default: () => [] },
+  paymentModes: { type: Array, default: () => [] },
+  dispatchMethods: { type: Array, default: () => [] },
+  printPositions: { type: Array, default: () => [] },
 });
 
-const clientType = ref('lead'); // 'lead' | 'customer'
+const clientType = ref(props.initialCustomerId ? 'customer' : 'lead'); // 'lead' | 'customer'
+
+// Pre-fill default terms from termsPresets master if available
+const defaultTermsPreset = props.termsPresets.find(t => t.is_default)?.terms_content;
+const initialTerms = defaultTermsPreset || (props.initialLead?.requirement_description
+  ? `Client Requirement: ${props.initialLead.requirement_description}\n\n1. 50% Advance with Purchase Order, 50% before dispatch.\n2. Delivery within 10-12 business days from digital artwork approval.\n3. Quotation valid for 15 days.`
+  : "1. 50% Advance with Purchase Order, 50% before dispatch.\n2. Delivery within 10-12 business days from digital artwork approval.\n3. Quotation valid for 15 days.");
 
 const form = useForm({
-  lead_id: props.leads[0]?.id || null,
-  customer_id: null,
+  lead_id: props.initialCustomerId ? null : (props.initialLead?.id || props.leads[0]?.id || null),
+  customer_id: props.initialCustomerId || null,
+  bank_account_id: props.bankAccounts.find(b => b.is_primary)?.id || props.bankAccounts[0]?.id || null,
+  payment_mode_id: props.paymentModes[0]?.id || null,
+  dispatch_method_id: props.dispatchMethods[0]?.id || null,
   valid_until: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
-  terms_and_conditions: "1. 50% Advance with Purchase Order, 50% before dispatch.\n2. Delivery within 10-12 business days from digital artwork approval.\n3. Quotation valid for 15 days.",
-  items: [
-    {
-      product_id: props.products[0]?.id || '',
-      variant_id: null,
-      customization_option_id: null,
-      product_name_snapshot: props.products[0]?.name || '',
-      sku_snapshot: props.products[0]?.sku || '',
-      quantity: props.products[0]?.moq || 50,
-      unit_price: Number(props.products[0]?.selling_price || 350),
-      discount_percent: 0,
-      customization_setup_cost: 0,
-      customization_unit_cost: 0,
-      hsn_code: props.products[0]?.hsn_code || '6105',
-      gst_rate: Number(props.products[0]?.gst_rate || 18),
-    },
-  ],
+  terms_and_conditions: initialTerms,
+  items: (props.initialLead?.items && props.initialLead.items.length > 0)
+    ? props.initialLead.items.map(it => {
+        const matchedProd = (it.category_id && props.products.find(p => p.category_id === it.category_id)) || props.products[0];
+        return {
+          product_id: matchedProd?.id || '',
+          variant_id: null,
+          customization_option_id: null,
+          print_position_id: null,
+          print_position_name: '',
+          product_name_snapshot: it.item_name || matchedProd?.name || '',
+          sku_snapshot: matchedProd?.sku || '',
+          quantity: it.quantity || props.initialLead?.moq || matchedProd?.moq || 50,
+          unit_price: Number(it.target_budget || matchedProd?.selling_price || 350),
+          discount_percent: 0,
+          customization_setup_cost: 0,
+          customization_unit_cost: 0,
+          hsn_code: matchedProd?.hsn_code || '6105',
+          gst_rate: Number(matchedProd?.gst_rate || 18),
+        };
+      })
+    : [
+      {
+        product_id: props.products[0]?.id || '',
+        variant_id: null,
+        customization_option_id: null,
+        print_position_id: null,
+        print_position_name: '',
+        product_name_snapshot: props.products[0]?.name || '',
+        sku_snapshot: props.products[0]?.sku || '',
+        quantity: props.initialLead?.moq || props.products[0]?.moq || 50,
+        unit_price: Number(props.products[0]?.selling_price || 350),
+        discount_percent: 0,
+        customization_setup_cost: 0,
+        customization_unit_cost: 0,
+        hsn_code: props.products[0]?.hsn_code || '6105',
+        gst_rate: Number(props.products[0]?.gst_rate || 18),
+      },
+    ],
 });
+
+const applyTermsPreset = (content) => {
+  if (content) {
+    form.terms_and_conditions = content;
+  }
+};
+
+const applyTaxSlab = (index, slabId) => {
+  if (!slabId) return;
+  const slab = props.taxSlabs.find(s => s.id === Number(slabId));
+  if (slab) {
+    form.items[index].hsn_code = slab.hsn_code;
+    form.items[index].gst_rate = Number(slab.gst_rate);
+  }
+};
 
 const setClientType = (type) => {
   clientType.value = type;
   if (type === 'lead') {
     form.customer_id = null;
-    form.lead_id = props.leads[0]?.id || null;
+    form.lead_id = props.initialLead?.id || props.leads[0]?.id || null;
   } else {
     form.lead_id = null;
     form.customer_id = props.customers[0]?.id || null;
@@ -506,17 +670,20 @@ const onCustomerSelect = () => {
 };
 
 const selectedLead = computed(() => {
-  return props.leads.find(l => l.id === form.lead_id);
+  return props.leads.find(l => l.id === form.lead_id) || (props.initialLead?.id === form.lead_id ? props.initialLead : null);
 });
 
 const selectedCustomer = computed(() => {
   return props.customers.find(c => c.id === form.customer_id);
 });
 
+const page = usePage();
+const companyStateCode = computed(() => page.props.auth?.user?.company?.state_code || '27');
+
 // Detect Inter-State (IGST) vs Intra-State (CGST + SGST)
 const isIgst = computed(() => {
-  const stateCode = selectedCustomer.value?.state_code || selectedLead.value?.state_code || '27';
-  return stateCode !== '27'; // 27 is Maharashtra
+  const stateCode = selectedCustomer.value?.state_code || selectedLead.value?.state_code || companyStateCode.value;
+  return stateCode !== companyStateCode.value;
 });
 
 const getVariantsForProduct = (productId) => {
@@ -571,6 +738,8 @@ const addLineItem = () => {
     product_id: defaultProd?.id || '',
     variant_id: null,
     customization_option_id: null,
+    print_position_id: null,
+    print_position_name: '',
     product_name_snapshot: defaultProd?.name || '',
     sku_snapshot: defaultProd?.sku || '',
     quantity: defaultProd?.moq || 50,
@@ -642,6 +811,14 @@ const requiresManagerApproval = computed(() => {
 });
 
 const submitQuotation = () => {
+  form.items.forEach(it => {
+    if (it.print_position_id && props.printPositions.length > 0) {
+      const pos = props.printPositions.find(p => p.id === it.print_position_id);
+      if (pos) {
+        it.print_position_name = pos.name;
+      }
+    }
+  });
   form.post('/quotations');
 };
 </script>

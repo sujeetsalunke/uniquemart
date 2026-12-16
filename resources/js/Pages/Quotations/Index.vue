@@ -19,6 +19,7 @@
         </div>
 
         <Link
+          v-if="can('quotations', 'create')"
           href="/quotations/create"
           class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/25 font-heading"
         >
@@ -93,12 +94,18 @@
                   </span>
                 </td>
                 <td class="py-3.5 px-4 text-right">
-                  <Link
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <Link
                     :href="`/quotations/${q.id}`"
                     class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-xs transition-colors font-heading"
-                  >
-                    View 360° ➔
-                  </Link>
+                    >View 360° ➔</Link>
+                    <button v-if="can('email', 'create')" type="button" :disabled="!canShare(q)"
+                      class="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg disabled:opacity-40"
+                      @click="emailQuote = q">Send Email</button>
+                    <button v-if="can('whatsapp', 'create')" type="button" :disabled="!canShare(q)"
+                      class="px-3 py-1.5 bg-emerald-700 text-white font-bold rounded-lg disabled:opacity-40"
+                      @click="whatsappQuote = q">Send WhatsApp</button>
+                  </div>
                 </td>
               </tr>
 
@@ -112,27 +119,55 @@
         </div>
       </div>
     </div>
+    <SendEmailModal v-if="emailQuote" :show="true" @close="emailQuote = null"
+      :templates="emailTemplates" defaultCategory="quotation_send"
+      :defaultTo="emailQuote.customer?.email || emailQuote.lead?.email || ''"
+      :quotationId="emailQuote.id" :leadId="emailQuote.lead_id" :customerId="emailQuote.customer_id"
+      :defaultAttachQuotation="true" :mergeVars="emailMergeVars" />
+    <SendQuotationWhatsappModal :show="!!whatsappQuote" :quotation="whatsappQuote" @close="whatsappQuote = null" />
   </AuthenticatedLayout>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { usePermissions } from '@/composables/usePermissions';
+import { canShareQuotation } from '@/composables/useQuotationSharing';
+import { usePage } from '@inertiajs/vue3';
 import { Plus, Search } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import SendEmailModal from '@/Components/SendEmailModal.vue';
+import SendQuotationWhatsappModal from '@/Components/SendQuotationWhatsappModal.vue';
 
 const props = defineProps({
   quotations: { type: Array, default: () => [] },
+  emailTemplates: { type: Array, default: () => [] },
 });
 
+const { can } = usePermissions();
+const page = usePage();
 const searchQuery = ref('');
+const emailQuote = ref(null);
+const whatsappQuote = ref(null);
+const canShare = canShareQuotation;
+const emailMergeVars = computed(() => {
+  const q = emailQuote.value;
+  if (!q) return {};
+  return {
+    customer_name: q.customer?.contact_person || q.lead?.contact_name || 'Valued Client',
+    quotation_number: q.quotation_number,
+    grand_total: Number(q.total_amount || 0).toLocaleString('en-IN'),
+    company_name: page.props.auth?.user?.company?.name || '',
+    public_quote_url: `${window.location.origin}/q/${q.acceptance_token}`,
+  };
+});
 
 const filteredQuotations = computed(() => {
   if (!searchQuery.value) return props.quotations;
   const q = searchQuery.value.toLowerCase();
   return props.quotations.filter((quote) => {
     const num = quote.quotation_number.toLowerCase();
-    const client = (quote.customer?.company_name || quote.lead?.contact_name || '').toLowerCase();
+    const client = (quote.customer?.company_name || quote.lead?.company_name || quote.lead?.contact_name || '').toLowerCase();
     return num.includes(q) || client.includes(q);
   });
 });

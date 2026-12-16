@@ -59,5 +59,18 @@ class AppServiceProvider extends ServiceProvider
                 ? Limit::perMinute(30)->by($request->user()->id)
                 : Limit::perMinute(10)->by($request->ip());
         });
+
+        // 5. Public Website Headless API Rate Limiters
+        RateLimiter::for('website-read', function (Request $request) {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+
+        RateLimiter::for('website-lead', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
+        RateLimiter::for('website-track', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
     }
 }

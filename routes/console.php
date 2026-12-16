@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('leads:check-sla')->hourly();
+Schedule::command('crm:run-automations')->hourly();
+Schedule::command('crm:run-marketing')->hourly();

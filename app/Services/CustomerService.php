@@ -27,6 +27,7 @@ class CustomerService
             $customer = Customer::create(array_merge($data, [
                 'company_id' => $companyId,
                 'customer_code' => $code,
+                'account_owner_id' => $data['account_owner_id'] ?? Auth::id(),
             ]));
 
             if (! empty($data['contact_person']) || ! empty($data['phone'])) {
@@ -50,10 +51,11 @@ class CustomerService
     public function mergeCustomers(Customer $primaryCustomer, Customer $secondaryCustomer): void
     {
         DB::transaction(function () use ($primaryCustomer, $secondaryCustomer) {
-            // Re-link historical leads, contacts, and quotations to primary customer
+            // Re-link historical leads, contacts, quotations, and orders to primary customer
             Lead::where('customer_id', $secondaryCustomer->id)->update(['customer_id' => $primaryCustomer->id]);
             CustomerContact::where('customer_id', $secondaryCustomer->id)->update(['customer_id' => $primaryCustomer->id]);
             Quotation::where('customer_id', $secondaryCustomer->id)->update(['customer_id' => $primaryCustomer->id]);
+            \App\Models\Order::where('customer_id', $secondaryCustomer->id)->update(['customer_id' => $primaryCustomer->id]);
 
             // Mark secondary customer as merged into primary
             $secondaryCustomer->update([

@@ -1,6 +1,25 @@
 
 # Security Architecture & Compliance
 
+## Quotation and WhatsApp checks — 2026-12-16
+
+- Public acceptance and quotation sharing require internal approval or `not_required`; expired and rejected quotations cannot be shared. Acceptance rechecks the locked record in the transaction.
+- WhatsApp POST callbacks require a known phone number ID and a valid HMAC of the raw body using the company's encrypted Meta App Secret. Unknown IDs, missing secrets and invalid signatures are rejected. Status updates are scoped to that company.
+- Only the webhook path is exempt from CSRF. Configure the App Secret and a verify token in Company Settings before enabling callbacks. Legacy plaintext secrets must be saved again through Settings to encrypt them.
+- Local tests use fake HTTP responses. Real Meta delivery and callback configuration still require a controlled verification.
+
+## Current security review — 2026-12-08
+
+- Removed the default Super Admin password seed and replaced production bootstrap with roles, permissions, company, and lookup masters only. The first Super Admin is created with `crm:create-admin` using hidden prompts and a 14-character mixed password policy.
+- New team users receive a random secret and a password setup link; the reset action now sends a reset link rather than setting a shared default password.
+- Focused bootstrap tests passed (4 tests, 17 assertions); full local suite passed (129 tests, 1,038 assertions). Composer and npm lockfile audits returned zero advisories.
+- Limits: npm archives could not be fetched, so local `node_modules` still has Vite 8.3.0 although the lockfile selects 8.3.3. The production Hostinger app is not deployed, and its application security has not been externally tested.
+- The previous audit note below is a historical snapshot; the reset-to-default-password observation was resolved in the reviewed code.
+
+## Current audit note — 2026-12-05
+
+Admin and Telecaller authentication succeeded in Chrome. The role matrix showed 105 active rules for Super Admin and none for standard roles; runtime access for every role was not tested. The user directory exposes a reset-to-default-password action, which was not invoked. Do not treat the retention, hosting, or compliance statements below as independently verified by this audit. See [`docs/audits/ERP_AUDIT.md`](audits/ERP_AUDIT.md).
+
 - **Framework Standard:** OWASP Top 10 | DPDP Act 2023 Compliance
 - **Status:** Verified from Codebase & Specification Review
 

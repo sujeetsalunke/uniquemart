@@ -5,7 +5,7 @@
     <title>Quotation {{ $quotation->quotation_number }}</title>
     <style>
         body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-family: 'DejaVu Sans', sans-serif;
             font-size: 11px;
             color: #1e293b;
             margin: 0;
@@ -143,8 +143,12 @@
     <table class="header-table">
         <tr>
             <td style="width: 55%;">
-                <div class="company-name">{{ $quotation->company->trade_name ?: $quotation->company->name }}</div>
-                <div>{{ $quotation->company->address ?: 'Corporate Office, MIDC Industrial Area' }}</div>
+                @if(file_exists(public_path('images/unique-world-logo.jpg')))
+                    <img src="{{ public_path('images/unique-world-logo.jpg') }}" style="max-height: 48px; max-width: 190px; margin-bottom: 6px;" alt="Unique World">
+                @else
+                    <div class="company-name">{{ $quotation->company->trade_name ?: 'UNIQUE WORLD' }}</div>
+                @endif
+                <div>{{ $quotation->company->address ?: 'Corporate Gifting & Merchandise Studio' }}</div>
                 <div>{{ $quotation->company->city ?: 'Mumbai' }} - {{ $quotation->company->pincode ?: '400093' }}, Maharashtra (State Code: {{ $quotation->company->state_code ?: '27' }})</div>
                 <div><strong>GSTIN:</strong> {{ $quotation->company->gstin ?: '27AAAAU1234A1Z5' }} | <strong>PAN:</strong> {{ $quotation->company->pan_number ?: 'AAAAU1234A' }}</div>
                 <div><strong>Email:</strong> {{ $quotation->company->email }} | <strong>Phone:</strong> {{ $quotation->company->phone }}</div>
@@ -152,7 +156,7 @@
             <td style="width: 45%;">
                 <div class="quote-title">PROFORMA QUOTATION</div>
                 <div class="meta-box">
-                    <div><strong>Quote No:</strong> <span style="font-family: monospace; font-size: 12px; color: #047857;">{{ $quotation->quotation_number }}</span></div>
+                    <div><strong>Quote No:</strong> <span style="font-family: monospace; font-size: 12px; color: #0284C7; font-weight: bold;">{{ $quotation->quotation_number }}</span></div>
                     <div><strong>Revision:</strong> Version {{ $quotation->version_number }}</div>
                     <div><strong>Date:</strong> {{ $quotation->created_at ? $quotation->created_at->format('d M Y') : date('d M Y') }}</div>
                     <div><strong>Valid Until:</strong> {{ \Carbon\Carbon::parse($quotation->valid_until)->format('d M Y') }}</div>
@@ -162,7 +166,15 @@
         </tr>
     </table>
 
-    <div class="divider"></div>
+    <!-- Unique World Signature 4-Color Stripe -->
+    <table style="width: 100%; border-collapse: collapse; margin: 12px 0 15px 0;">
+        <tr>
+            <td style="background-color: #0284C7; height: 3px; width: 25%; padding: 0;"></td>
+            <td style="background-color: #DC2626; height: 3px; width: 25%; padding: 0;"></td>
+            <td style="background-color: #16A34A; height: 3px; width: 25%; padding: 0;"></td>
+            <td style="background-color: #F59E0B; height: 3px; width: 25%; padding: 0;"></td>
+        </tr>
+    </table>
 
     <!-- Client Details & Place of Supply -->
     <table style="margin-bottom: 10px;">
@@ -198,8 +210,8 @@
                             <span class="badge">Intra-State (CGST 9% + SGST 9%)</span>
                         @endif
                     </div>
-                    <div><strong>Payment Terms:</strong> 50% Advance with PO, 50% Before Dispatch</div>
-                    <div><strong>Delivery SLA:</strong> 10–12 Business Days from Artwork Approval</div>
+                    <div><strong>Payment Terms:</strong> {{ $quotation->paymentMode?->name ?: '50% Advance with PO, 50% Before Dispatch' }}</div>
+                    <div><strong>Dispatch Method:</strong> {{ $quotation->dispatchMethod?->name ?: 'Standard Commercial Transport / Courier' }}</div>
                 </div>
             </td>
         </tr>
@@ -227,6 +239,11 @@
                 <td>
                     <div class="font-bold">{{ $item->product_name_snapshot }}</div>
                     <div style="font-size: 8px; color: #64748b;">SKU: {{ $item->sku_snapshot }}</div>
+                    @if($item->print_position_name)
+                        <div style="font-size: 8px; color: #0284c7; font-weight: bold;">
+                            Placement: {{ $item->print_position_name }}
+                        </div>
+                    @endif
                     @if($item->customization_setup_cost > 0 || $item->customization_unit_cost > 0)
                         <div style="font-size: 8px; color: #047857;">
                             + Branding: Setup ₹{{ number_format($item->customization_setup_cost, 2) }} + ₹{{ number_format($item->customization_unit_cost, 2) }}/unit
@@ -286,12 +303,12 @@
                     <div style="font-weight: bold; color: #047857; text-transform: uppercase; margin-bottom: 4px;">
                         🏦 Bank Payment Details for NEFT / RTGS
                     </div>
-                    <div><strong>Bank Name:</strong> {{ $quotation->company->bank_name ?: 'HDFC Bank Ltd' }}</div>
-                    <div><strong>Account No:</strong> {{ $quotation->company->bank_account_no ?: '50200012345678' }}</div>
-                    <div><strong>IFSC Code:</strong> {{ $quotation->company->bank_ifsc ?: 'HDFC0000123' }}</div>
-                    <div><strong>Branch:</strong> {{ $quotation->company->bank_branch ?: 'Andheri East, Mumbai' }}</div>
-                    @if($quotation->company->upi_id)
-                        <div><strong>UPI ID:</strong> {{ $quotation->company->upi_id }}</div>
+                    <div><strong>Bank Name:</strong> {{ $bankAccount?->bank_name ?: ($quotation->company->bank_name ?: 'HDFC Bank Ltd') }}</div>
+                    <div><strong>Account No:</strong> {{ $bankAccount?->account_number ?: ($quotation->company->bank_account_no ?: '50200012345678') }}</div>
+                    <div><strong>IFSC Code:</strong> {{ $bankAccount?->ifsc_code ?: ($quotation->company->bank_ifsc ?: 'HDFC0000123') }}</div>
+                    <div><strong>Branch:</strong> {{ $bankAccount?->branch_name ?: ($quotation->company->bank_branch ?: 'Andheri East, Mumbai') }}</div>
+                    @if($bankAccount?->upi_id || $quotation->company->upi_id)
+                        <div><strong>UPI ID:</strong> {{ $bankAccount?->upi_id ?: $quotation->company->upi_id }}</div>
                     @endif
                 </div>
             </td>

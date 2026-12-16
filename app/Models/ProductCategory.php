@@ -19,6 +19,15 @@ class ProductCategory extends Model
         'name',
         'slug',
         'description',
+        'default_uom',
+        'show_fabric_spec',
+        'variant_dimension_label',
+        'default_hsn_code',
+        'default_gst_rate',
+        'is_kit',
+        'is_customizable',
+        'show_print_position',
+        'default_spec_labels_json',
         'icon_path',
         'banner_path',
         'sort_order',
@@ -27,6 +36,17 @@ class ProductCategory extends Model
         'meta_title',
         'meta_description',
         'meta_keywords',
+    ];
+
+    protected $casts = [
+        'show_fabric_spec' => 'boolean',
+        'is_kit' => 'boolean',
+        'is_customizable' => 'boolean',
+        'show_print_position' => 'boolean',
+        'default_spec_labels_json' => 'array',
+        'is_featured' => 'boolean',
+        'is_active' => 'boolean',
+        'default_gst_rate' => 'decimal:2',
     ];
 
     public function parent(): BelongsTo

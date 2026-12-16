@@ -109,11 +109,29 @@ class SequenceService
                 ->max();
         }
 
-        if ($prefix === 'OR' && Schema::hasTable('orders')) {
+        if (in_array($prefix, ['OR', 'ORD'], true) && Schema::hasTable('orders')) {
             return (int) DB::table('orders')
                 ->where('company_id', $companyId)
                 ->where('order_number', 'like', $pattern)
                 ->pluck('order_number')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        if ($prefix === 'DC' && Schema::hasTable('order_dispatches')) {
+            return (int) DB::table('order_dispatches')
+                ->where('company_id', $companyId)
+                ->where('challan_number', 'like', $pattern)
+                ->pluck('challan_number')
+                ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
+                ->max();
+        }
+
+        if ($prefix === 'RCPT' && Schema::hasTable('order_payments')) {
+            return (int) DB::table('order_payments')
+                ->where('company_id', $companyId)
+                ->where('receipt_number', 'like', $pattern)
+                ->pluck('receipt_number')
                 ->map(fn ($code) => (int) substr(strrchr($code, '/'), 1))
                 ->max();
         }

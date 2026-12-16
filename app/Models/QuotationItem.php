@@ -17,6 +17,8 @@ class QuotationItem extends Model
         'product_id',
         'variant_id',
         'customization_option_id',
+        'print_position_id',
+        'print_position_name',
         'product_name_snapshot',
         'sku_snapshot',
         'quantity',
@@ -47,6 +49,11 @@ class QuotationItem extends Model
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'variant_id');
+    }
+
+    public function printPosition(): BelongsTo
+    {
+        return $this->belongsTo(PrintPosition::class, 'print_position_id');
     }
 
     public function customizationOption(): BelongsTo

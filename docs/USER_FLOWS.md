@@ -1,6 +1,16 @@
 
 # End-to-End User Flows
 
+## Sending a quotation
+
+From the quotation list or detail, a user with the corresponding permissions can open Send Email or Send WhatsApp. Internal approval and validity are checked on the server. Email opens a modal with the quotation PDF selected.
+
+WhatsApp asks the user to confirm customer consent and sends the PDF through the configured Meta document template. In Company Settings, set the approved template name and language. The template must have a document header and one positional body parameter containing the quotation number. The CRM's configured public HTTPS URL must make the quotation PDF accessible to Meta. Set the Meta App Secret and webhook verify token for delivery callbacks. API acceptance is not proof of delivery.
+
+## Current audit note — 2026-12-05
+
+Chrome confirmed that the Admin and Telecaller dashboards and representative read-only pages load. Form submission and full lead-to-delivery persistence were not run against the populated MySQL DB. A missing delivery-address dispatch guard and unresolved WhatsApp template token were found; details and evidence are in [`docs/audits/BUGS.md`](audits/BUGS.md). Full write workflows remain unverified pending a disposable test database.
+
 - **Context:** Core Operational Journeys in Unique Merchandise B2B CRM
 - **Primary Source:** `docs/8_Implementation_Ready_CRM_Specification.md §1`
 

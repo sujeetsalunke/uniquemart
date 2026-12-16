@@ -13,6 +13,7 @@ class CustomizationOptionController extends Controller
 {
     public function index(): Response
     {
+        $this->ensurePermission('products', 'view');
         $companyId = Auth::user()->company_id;
         $options = CustomizationOption::where('company_id', $companyId)->orderBy('id')->get();
 
@@ -23,6 +24,7 @@ class CustomizationOptionController extends Controller
 
     public function store(Request $request)
     {
+        $this->ensurePermission('products', 'create');
         $validated = $request->validate([
             'name' => 'required|string|max:128',
             'type' => 'required|in:screen_printing,embroidery,laser_engraving,uv_printing,embossing',
@@ -44,6 +46,7 @@ class CustomizationOptionController extends Controller
 
     public function update(Request $request, $id)
     {
+        $this->ensurePermission('products', 'update');
         $companyId = Auth::user()->company_id;
         $option = CustomizationOption::where('company_id', $companyId)->findOrFail($id);
 
@@ -69,6 +72,7 @@ class CustomizationOptionController extends Controller
 
     public function destroy($id)
     {
+        $this->ensurePermission('products', 'delete');
         $companyId = Auth::user()->company_id;
         $option = CustomizationOption::where('company_id', $companyId)->findOrFail($id);
 

@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'website' => [
+        'api_token' => env('WEBSITE_API_TOKEN'),
+        'default_company_id' => (int) env('WEBSITE_DEFAULT_COMPANY_ID', 1),
+    ],
+
 ];

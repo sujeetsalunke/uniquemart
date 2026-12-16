@@ -119,7 +119,7 @@
 
       <!-- Add / Edit Category Modal -->
       <div v-if="showModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4 border border-slate-100">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 class="font-bold text-slate-900 text-base">
               {{ isEditing ? 'Edit Category' : 'Add New Category' }}
@@ -128,6 +128,9 @@
           </div>
 
           <form @submit.prevent="submitCategory" class="space-y-4 text-xs">
+            <div v-if="Object.keys(form.errors).length" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-0.5">
+              <p v-for="(msg, field) in form.errors" :key="field">• {{ msg }}</p>
+            </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Category Name *</label>
               <input
@@ -167,6 +170,101 @@
               ></textarea>
             </div>
 
+            <!-- Dynamic Category Behavior Profile -->
+            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <p class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Product Form Behavior (Dynamic Template)</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">Default UOM</label>
+                  <select v-model="form.default_uom" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs">
+                    <option value="PCS">PCS (Pieces)</option>
+                    <option value="SET">SET (Gift Set / Kit)</option>
+                    <option value="BOX">BOX (Box)</option>
+                    <option value="PAIR">PAIR (Pair)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">Variant Option Label</label>
+                  <input v-model="form.variant_dimension_label" type="text" placeholder="e.g. Size, Capacity, Model" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">Default HSN Code</label>
+                  <input v-model="form.default_hsn_code" type="text" placeholder="e.g. 8507, 9617" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">Default GST (%)</label>
+                  <input v-model.number="form.default_gst_rate" type="number" step="0.01" min="0" max="28" placeholder="18" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs" />
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-4 pt-1">
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input v-model="form.show_fabric_spec" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                  <span>Needs Fabric / Material Spec</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input v-model="form.is_kit" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                  <span>Combo / Gift Kit</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Website Storefront & SEO Settings -->
+            <div class="p-3.5 bg-sky-50/50 border border-sky-200 rounded-2xl space-y-3">
+              <p class="text-[11px] font-bold text-sky-900 uppercase tracking-wider">Website Storefront & SEO</p>
+              <div class="flex flex-wrap gap-4">
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input v-model="form.is_customizable" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                  <span>Customizable (Logo / Print)</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input v-model="form.show_print_position" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                  <span>Show Print Position Selector</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input v-model="form.is_featured" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                  <span>Featured on Homepage</span>
+                </label>
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-600 text-[11px] mb-1">Default Spec Labels (comma-separated)</label>
+                <input
+                  v-model="specLabelsText"
+                  type="text"
+                  placeholder="e.g. Material, GSM, Print Area, Packaging"
+                  class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-600 text-[11px] mb-1">Category Banner Image (JPG/PNG/WebP, max 2MB)</label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  @change="onBannerChange"
+                  class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200"
+                />
+                <p v-if="selectedCategory?.banner_path" class="text-[10px] text-slate-500 mt-1">
+                  Current banner: <span class="font-mono">{{ selectedCategory.banner_path }}</span>
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">SEO Meta Title</label>
+                  <input v-model="form.meta_title" type="text" maxlength="191" placeholder="Custom Corporate Apparel | Unique World" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">SEO Meta Keywords</label>
+                  <input v-model="form.meta_keywords" type="text" maxlength="255" placeholder="corporate polo, custom tshirts, bulk gifting" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 text-[11px] mb-1">SEO Meta Description</label>
+                <textarea v-model="form.meta_description" rows="2" maxlength="500" placeholder="Short search engine summary for this category..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"></textarea>
+              </div>
+            </div>
+
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button type="button" @click="showModal = false" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl">Cancel</button>
               <button type="submit" :disabled="form.processing" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow-md">
@@ -193,12 +291,32 @@ const props = defineProps({
 const showModal = ref(false);
 const isEditing = ref(false);
 const selectedCategory = ref(null);
+const specLabelsText = ref('');
 
 const form = useForm({
   name: '',
   parent_id: null,
   description: '',
+  default_uom: 'PCS',
+  show_fabric_spec: false,
+  variant_dimension_label: 'Size / Spec',
+  default_hsn_code: '',
+  default_gst_rate: 18,
+  is_kit: false,
+  is_customizable: true,
+  show_print_position: false,
+  is_featured: false,
+  default_spec_labels_json: [],
+  meta_title: '',
+  meta_description: '',
+  meta_keywords: '',
+  banner: null,
 });
+
+const onBannerChange = (e) => {
+  const file = e.target.files?.[0] || null;
+  form.banner = file;
+};
 
 const availableParentCategories = computed(() => {
   if (!isEditing.value || !selectedCategory.value) {
@@ -212,6 +330,14 @@ const openCreateModal = () => {
   selectedCategory.value = null;
   form.reset();
   form.parent_id = null;
+  form.default_uom = 'PCS';
+  form.variant_dimension_label = 'Size / Spec';
+  form.default_gst_rate = 18;
+  form.is_customizable = true;
+  form.show_print_position = false;
+  form.is_featured = false;
+  form.banner = null;
+  specLabelsText.value = '';
   showModal.value = true;
 };
 
@@ -221,12 +347,33 @@ const openEditModal = (cat) => {
   form.name = cat.name;
   form.parent_id = cat.parent_id || null;
   form.description = cat.description || '';
+  form.default_uom = cat.default_uom || 'PCS';
+  form.show_fabric_spec = Boolean(cat.show_fabric_spec);
+  form.variant_dimension_label = cat.variant_dimension_label ?? '';
+  form.default_hsn_code = cat.default_hsn_code || '';
+  form.default_gst_rate = cat.default_gst_rate ?? 18;
+  form.is_kit = Boolean(cat.is_kit);
+  form.is_customizable = cat.is_customizable !== undefined ? Boolean(cat.is_customizable) : true;
+  form.show_print_position = Boolean(cat.show_print_position);
+  form.is_featured = Boolean(cat.is_featured);
+  form.default_spec_labels_json = Array.isArray(cat.default_spec_labels_json) ? cat.default_spec_labels_json : [];
+  specLabelsText.value = form.default_spec_labels_json.join(', ');
+  form.meta_title = cat.meta_title || '';
+  form.meta_description = cat.meta_description || '';
+  form.meta_keywords = cat.meta_keywords || '';
+  form.banner = null;
   showModal.value = true;
 };
 
 const submitCategory = () => {
+  form.default_spec_labels_json = specLabelsText.value
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
   if (isEditing.value && selectedCategory.value) {
-    form.put(`/products/categories/${selectedCategory.value.id}`, {
+    form.transform((data) => ({ ...data, _method: 'put' })).post(`/products/categories/${selectedCategory.value.id}`, {
+      forceFormData: true,
       onSuccess: () => {
         showModal.value = false;
         selectedCategory.value = null;
@@ -234,9 +381,11 @@ const submitCategory = () => {
     });
   } else {
     form.post('/products/categories', {
+      forceFormData: true,
       onSuccess: () => {
         showModal.value = false;
         form.reset();
+        specLabelsText.value = '';
       },
     });
   }

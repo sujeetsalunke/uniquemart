@@ -62,6 +62,9 @@ class QuotationService
                 'company_id' => $companyId,
                 'lead_id' => $data['lead_id'] ?? null,
                 'customer_id' => $data['customer_id'] ?? null,
+                'bank_account_id' => $data['bank_account_id'] ?? null,
+                'payment_mode_id' => $data['payment_mode_id'] ?? null,
+                'dispatch_method_id' => $data['dispatch_method_id'] ?? null,
                 'created_by_id' => Auth::id(),
                 'quotation_number' => $quoteNumber,
                 'version_number' => 1,
@@ -103,6 +106,8 @@ class QuotationService
                     'product_id' => $item['product_id'],
                     'variant_id' => $item['variant_id'] ?? null,
                     'customization_option_id' => $item['customization_option_id'] ?? null,
+                    'print_position_id' => $item['print_position_id'] ?? null,
+                    'print_position_name' => $item['print_position_name'] ?? null,
                     'product_name_snapshot' => $item['product_name_snapshot'],
                     'sku_snapshot' => $item['sku_snapshot'],
                     'quantity' => $item['quantity'],
@@ -130,6 +135,16 @@ class QuotationService
                 'total_amount' => $subtotal + $totalTax,
             ]);
 
+            if ($quotation->lead_id) {
+                try {
+                    $lead = \App\Models\Lead::withoutGlobalScopes()->find($quotation->lead_id);
+                    if ($lead) {
+                        app(LeadScoringService::class)->scoreLead($lead);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+
             return $quotation;
         });
     }
@@ -144,13 +159,25 @@ class QuotationService
             'lead',
             'customer',
             'createdBy',
+            'bankAccount',
+            'paymentMode',
+            'dispatchMethod',
             'items.product',
             'items.variant',
             'items.customizationOption',
+            'items.printPosition',
         ]);
+
+        $bankAccount = $quotation->bankAccount
+            ?: DB::table('masters_bank_accounts')
+                ->where('company_id', $quotation->company_id)
+                ->where('is_active', true)
+                ->orderBy('is_primary', 'desc')
+                ->first();
 
         return Pdf::loadView('quotations.pdf', [
             'quotation' => $quotation,
+            'bankAccount' => $bankAccount,
         ])->setPaper('a4', 'portrait');
     }
 
@@ -173,6 +200,12 @@ class QuotationService
     public function acceptQuotation(Quotation $quotation, array $evidence = []): Quotation
     {
         return DB::transaction(function () use ($quotation, $evidence) {
+            $quotation = Quotation::withoutGlobalScopes()->whereKey($quotation->id)
+                ->where('company_id', $quotation->company_id)->lockForUpdate()->firstOrFail();
+            if (! $quotation->canBeAcceptedByCustomer()) {
+                throw new \DomainException('This quotation is not available for acceptance.');
+            }
+
             $signatory = $evidence['signatory_name'] ?? 'Authorized Signatory';
             $channel = $evidence['channel'] ?? 'web';
 
@@ -248,7 +281,7 @@ class QuotationService
             'internal_approval_status' => 'rejected',
             'discount_approved_by_id' => $approver->id,
             'discount_approved_at' => now(),
-            'rejection_reason' => $reason,
+            'rejection_reason' => $reason ? mb_substr($reason, 0, 255) : null,
         ]);
 
         return $quotation;
@@ -260,7 +293,10 @@ class QuotationService
     public function createRevision(Quotation $existingQuotation): Quotation
     {
         return DB::transaction(function () use ($existingQuotation) {
-            $nextVersion = $existingQuotation->version_number + 1;
+            $maxVersion = (int) Quotation::where('company_id', $existingQuotation->company_id)
+                ->where('quotation_number', $existingQuotation->quotation_number)
+                ->max('version_number');
+            $nextVersion = max($maxVersion, (int) $existingQuotation->version_number) + 1;
             $parentQuoteId = $existingQuotation->parent_quotation_id ?: $existingQuotation->id;
 
             $newRevision = Quotation::create([
@@ -268,11 +304,15 @@ class QuotationService
                 'parent_quotation_id' => $parentQuoteId,
                 'lead_id' => $existingQuotation->lead_id,
                 'customer_id' => $existingQuotation->customer_id,
+                'bank_account_id' => $existingQuotation->bank_account_id,
+                'payment_mode_id' => $existingQuotation->payment_mode_id,
+                'dispatch_method_id' => $existingQuotation->dispatch_method_id,
                 'created_by_id' => Auth::id(),
                 'quotation_number' => $existingQuotation->quotation_number,
                 'version_number' => $nextVersion,
                 'acceptance_token' => Str::random(40),
-                'is_igst' => $existingQuotation->is_igst,
+                'is_igst' => (bool) $existingQuotation->is_igst,
+                'internal_approval_status' => $existingQuotation->internal_approval_status,
                 'customer_acceptance' => 'draft',
                 'terms_and_conditions_snapshot' => $existingQuotation->terms_and_conditions_snapshot,
                 'subtotal_amount' => $existingQuotation->subtotal_amount,
@@ -290,6 +330,8 @@ class QuotationService
                     'product_id' => $item->product_id,
                     'variant_id' => $item->variant_id,
                     'customization_option_id' => $item->customization_option_id,
+                    'print_position_id' => $item->print_position_id,
+                    'print_position_name' => $item->print_position_name,
                     'product_name_snapshot' => $item->product_name_snapshot,
                     'sku_snapshot' => $item->sku_snapshot,
                     'quantity' => $item->quantity,

@@ -1,6 +1,10 @@
 
 # Module Specifications & Delivery Breakdown (21 Modules)
 
+## Current audit note — 2026-12-05
+
+This module catalog predates several implemented modules and should be reconciled before it is used for current status. Admin and Telecaller navigation included CRM, catalog, quotations, orders/fulfillment, administration, campaigns/drips, reports and audit logs. Verified status and module ratings are in [`docs/audits/ERP_AUDIT.md`](audits/ERP_AUDIT.md); absent configuration is marked separately from missing functionality.
+
 - **Source Reference:** `docs/4_Functional_Requirements_FRD.docx`, `docs/8_Implementation_Ready_CRM_Specification.md`
 - **Delivery Framework:** Release 1.0 (Phases 0–6)
 

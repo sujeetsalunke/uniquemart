@@ -2,14 +2,18 @@
 
 namespace App\Services;
 
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerContact;
+use App\Models\EmailTemplate;
 use App\Models\Lead;
 use App\Models\LeadActivity;
 use App\Models\LeadFollowup;
 use App\Models\LeadMerge;
 use App\Models\LeadNote;
 use App\Models\Quotation;
+use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +29,7 @@ class LeadService
      */
     public function createLead(array $data): Lead
     {
-        return DB::transaction(function () use ($data) {
+        $lead = DB::transaction(function () use ($data) {
             $companyId = Auth::user()?->company_id ?? $data['company_id'];
 
             // Auto-generate Lead Code via concurrency-safe atomic sequence engine
@@ -34,13 +38,89 @@ class LeadService
             $defaultSourceId = $data['source_id'] ?? DB::table('masters_lead_sources')->where('company_id', $companyId)->where('is_active', true)->value('id');
             $defaultStatusId = $data['status_id'] ?? DB::table('masters_lead_statuses')->where('company_id', $companyId)->where('is_won', false)->where('is_lost', false)->orderBy('sort_order')->value('id');
 
+            // Default WhatsApp number to primary phone if not provided
+            if (empty($data['whatsapp_number']) && !empty($data['phone'])) {
+                $data['whatsapp_number'] = $data['phone'];
+            }
+
+            // Sync lead_priority with enum priority
+            $leadPriority = $data['lead_priority'] ?? 'warm';
+            $priorityMap = [
+                'hot' => 'urgent',
+                'warm' => 'medium',
+                'cold' => 'low',
+            ];
+            $priority = $data['priority'] ?? ($priorityMap[$leadPriority] ?? 'medium');
+
+            $items = $data['items'] ?? [];
+            unset($data['items']);
+
+            // Auto-summarize product_category_inquiry and MOQ from items if provided
+            if (!empty($items)) {
+                if (empty($data['product_category_inquiry'])) {
+                    $itemNames = array_column($items, 'item_name');
+                    $summary = implode(', ', array_slice($itemNames, 0, 2));
+                    if (count($itemNames) > 2) {
+                        $summary .= ' (+' . (count($itemNames) - 2) . ' more)';
+                    }
+                    $data['product_category_inquiry'] = mb_substr($summary, 0, 128);
+                }
+                if (empty($data['moq']) || $data['moq'] == 1) {
+                    $totalQty = array_sum(array_column($items, 'quantity'));
+                    if ($totalQty > 0) {
+                        $data['moq'] = $totalQty;
+                    }
+                }
+            }
+
+            // Round-Robin Auto Assignment if owner_id is not explicitly specified
+            $ownerId = $data['owner_id'] ?? null;
+            if (empty($ownerId)) {
+                $roundRobinEnabled = Setting::where('company_id', $companyId)
+                    ->where('key', 'auto_assign_leads_round_robin')
+                    ->value('value') === '1';
+
+                if ($roundRobinEnabled) {
+                    $ownerId = $this->pickNextRoundRobinOwnerId($companyId);
+                }
+            }
+            $ownerId = $ownerId ?? Auth::id();
+            if (empty($ownerId)) {
+                $ownerId = \App\Models\User::where('company_id', $companyId)
+                    ->where('status', 'active')
+                    ->orderBy('id')
+                    ->value('id');
+            }
+
+            $data['estimated_value'] = is_numeric($data['estimated_value'] ?? null)
+                ? (float) $data['estimated_value']
+                : 0;
+
             $lead = Lead::create(array_merge($data, [
                 'company_id' => $companyId,
                 'lead_code' => $code,
                 'source_id' => $defaultSourceId,
                 'status_id' => $defaultStatusId,
-                'owner_id' => $data['owner_id'] ?? Auth::id(),
+                'owner_id' => $ownerId,
+                'priority' => $priority,
+                'lead_priority' => $leadPriority,
             ]));
+
+            if (!empty($items)) {
+                foreach ($items as $it) {
+                    if (!empty($it['item_name'])) {
+                        \App\Models\LeadItem::create([
+                            'company_id' => $companyId,
+                            'lead_id' => $lead->id,
+                            'category_id' => $it['category_id'] ?? null,
+                            'item_name' => $it['item_name'],
+                            'quantity' => $it['quantity'] ?? 50,
+                            'target_budget' => $it['target_budget'] ?? null,
+                            'specifications' => $it['specifications'] ?? null,
+                        ]);
+                    }
+                }
+            }
 
             // Log Initial Activity
             LeadActivity::create([
@@ -54,6 +134,135 @@ class LeadService
 
             return $lead;
         });
+
+        $this->dispatchPostCreateAutomations($lead);
+
+        try {
+            app(LeadScoringService::class)->scoreLead($lead);
+            app(DripSequenceService::class)->autoEnrollOnNewLead($lead);
+        } catch (\Throwable) {
+            // Non-blocking
+        }
+
+        return $lead->fresh();
+    }
+
+    protected function pickNextRoundRobinOwnerId(int $companyId): ?int
+    {
+        $candidates = User::where('company_id', $companyId)
+            ->where('status', 'active')
+            ->whereHas('role', fn ($q) => $q->whereIn('name', ['telecaller', 'sales_executive']))
+            ->orderBy('id')
+            ->pluck('id')
+            ->values();
+
+        if ($candidates->isEmpty()) {
+            $candidates = User::where('company_id', $companyId)
+                ->where('status', 'active')
+                ->orderBy('id')
+                ->pluck('id')
+                ->values();
+        }
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        $lastId = (int) Setting::where('company_id', $companyId)
+            ->where('key', 'last_auto_assigned_user_id')
+            ->value('value');
+
+        $nextId = $candidates->first(fn ($id) => (int) $id > $lastId) ?? $candidates->first();
+
+        Setting::updateOrCreate(
+            ['company_id' => $companyId, 'key' => 'last_auto_assigned_user_id'],
+            ['group' => 'general', 'value' => (string) $nextId]
+        );
+
+        return (int) $nextId;
+    }
+
+    protected function dispatchPostCreateAutomations(Lead $lead): void
+    {
+        try {
+            if ($lead->owner_id) {
+                app(NotificationService::class)->notify(
+                    (int) $lead->company_id,
+                    (int) $lead->owner_id,
+                    'lead_assigned',
+                    "New Lead Assigned: {$lead->lead_code}",
+                    "{$lead->company_name} ({$lead->contact_name}) has been assigned to you.",
+                    "/leads/{$lead->id}"
+                );
+            }
+
+            $welcomeEnabled = Setting::where('company_id', $lead->company_id)
+                ->where('key', 'auto_send_lead_welcome')
+                ->value('value') === '1';
+
+            if (! $welcomeEnabled) {
+                return;
+            }
+
+            $company = Company::find($lead->company_id);
+            $emailService = app(EmailService::class);
+
+            if ($lead->email) {
+                $template = EmailTemplate::withoutGlobalScopes()
+                    ->where('company_id', $lead->company_id)
+                    ->where('category', 'lead_welcome')
+                    ->where('is_active', true)
+                    ->first();
+
+                $vars = [
+                    'customer_name' => $lead->contact_name ?: $lead->company_name,
+                    'lead_code' => $lead->lead_code,
+                    'company_name' => $company?->name ?? 'Unique World',
+                ];
+
+                $subject = $template
+                    ? $emailService->renderTemplate($template->subject, $vars)
+                    : "Thank you for contacting " . ($company?->name ?? 'Unique World') . " ({$lead->lead_code})";
+                $body = $template
+                    ? $emailService->renderTemplate($template->body_html, $vars)
+                    : "<p>Dear {$vars['customer_name']},</p><p>Thank you for your inquiry ({$lead->lead_code}). Our team will contact you shortly.</p>";
+
+                $emailService->sendEmail([
+                    'company_id' => $lead->company_id,
+                    'lead_id' => $lead->id,
+                    'template_id' => $template?->id,
+                    'to_email' => $lead->email,
+                    'subject' => $subject,
+                    'body_html' => $body,
+                ]);
+            }
+
+            $waPhone = $lead->whatsapp_number ?: $lead->phone;
+            $waService = app(WhatsappCloudService::class);
+            if ($waPhone && $waService->isConfigured((int) $lead->company_id)) {
+                $waService->sendTextMessage(
+                    (int) $lead->company_id,
+                    $waPhone,
+                    "Hello {$lead->contact_name}, thank you for contacting " . ($company?->name ?? 'Unique World') . "! Your inquiry ref is {$lead->lead_code}. Our team will connect shortly.",
+                    ['lead_id' => $lead->id, 'template_name' => 'LEAD_WELCOME']
+                );
+            }
+
+            DB::table('automation_logs')->insertOrIgnore([
+                'company_id' => $lead->company_id,
+                'rule_key' => 'lead_welcome',
+                'entity_type' => 'lead',
+                'entity_id' => $lead->id,
+                'milestone_key' => 'welcome',
+                'channel' => $lead->email ? 'email' : 'whatsapp',
+                'status' => 'sent',
+                'executed_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (\Throwable) {
+            // Never fail lead creation due to downstream email/WhatsApp channel issues
+        }
     }
 
     /**
@@ -80,6 +289,13 @@ class LeadService
 
             if ($status && $status->is_won && ! $lead->customer_id) {
                 $this->convertToCustomer($lead);
+            }
+
+            if ($status && ($status->is_won || $status->is_lost)) {
+                try {
+                    app(DripSequenceService::class)->stopActiveEnrollmentsForLead($lead);
+                } catch (\Throwable) {
+                }
             }
 
             // Log Activity
@@ -115,9 +331,13 @@ class LeadService
                 'contact_person' => $lead->contact_name,
                 'phone' => $lead->phone,
                 'email' => $lead->email,
+                'gstin' => $lead->gst_number,
+                'billing_address' => $lead->address,
+                'shipping_address' => $lead->address,
+                'pincode' => $lead->pincode,
                 'state_code' => $lead->state_code ?? '27',
                 'city' => $lead->city,
-                'account_owner_id' => $lead->owner_id,
+                'account_owner_id' => $lead->owner_id ?? Auth::id(),
                 'status' => 'active',
             ], $customData));
 
@@ -126,6 +346,7 @@ class LeadService
                 'company_id' => $lead->company_id,
                 'customer_id' => $customer->id,
                 'name' => $lead->contact_name,
+                'designation' => $lead->designation,
                 'phone' => $lead->phone,
                 'email' => $lead->email,
                 'is_primary' => true,
@@ -160,10 +381,11 @@ class LeadService
     public function mergeLeads(Lead $primaryLead, Lead $secondaryLead): void
     {
         DB::transaction(function () use ($primaryLead, $secondaryLead) {
-            // Re-assign followups, notes, activities, and quotations to primary lead
+            // Re-assign followups, notes, activities, inquiry items, and quotations to primary lead
             LeadFollowup::where('lead_id', $secondaryLead->id)->update(['lead_id' => $primaryLead->id]);
             LeadNote::where('lead_id', $secondaryLead->id)->update(['lead_id' => $primaryLead->id]);
             LeadActivity::where('lead_id', $secondaryLead->id)->update(['lead_id' => $primaryLead->id]);
+            \App\Models\LeadItem::where('lead_id', $secondaryLead->id)->update(['lead_id' => $primaryLead->id]);
             Quotation::where('lead_id', $secondaryLead->id)->update(['lead_id' => $primaryLead->id]);
 
             // Audit merge entry
@@ -242,6 +464,9 @@ class LeadService
             ]);
 
             $lead = $followup->lead;
+            if (! $lead) {
+                return $followup;
+            }
 
             $leadUpdatePayload = [
                 'last_contacted_at' => now(),
@@ -273,6 +498,11 @@ class LeadService
                 'description' => "Follow-up logged with outcome [{$outcome}]".($notes ? ": {$notes}" : ''),
             ]);
 
+            try {
+                app(LeadScoringService::class)->scoreLead($lead->fresh());
+            } catch (\Throwable) {
+            }
+
             return $followup;
         });
     }
@@ -302,6 +532,11 @@ class LeadService
                 'activity_type' => 'note_added',
                 'description' => "Note logged: {$noteText}",
             ]);
+
+            try {
+                app(LeadScoringService::class)->scoreLead($lead->fresh());
+            } catch (\Throwable) {
+            }
 
             return $note;
         });

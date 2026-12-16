@@ -1,6 +1,10 @@
 
 # System Architecture: B2B Merchandise CRM
 
+## Current audit note — 2026-12-05
+
+The current application is a Laravel 13 / PHP 8.3 server-rendered Inertia and Vue application. Read-only UI inspection found CRM, catalog, quotation, order/fulfillment, administration, campaign, report and audit-log screens. See [`docs/audits/ERP_AUDIT.md`](audits/ERP_AUDIT.md) for evidence and ratings. This audit does not approve the proposed architecture changes below.
+
 - **Status:** Architecture Audit & Modernization Proposal
 - **Last Reviewed:** 17 November 2026
 - **Primary Spec:** `docs/8_Implementation_Ready_CRM_Specification.md`

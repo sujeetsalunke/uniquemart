@@ -23,6 +23,8 @@ vendor/
 dist/
 build/
 out/
+.next/
+website/.next/
 public/hot
 public/storage
 *.log

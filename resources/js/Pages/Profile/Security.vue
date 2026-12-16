@@ -19,6 +19,9 @@
               required 
               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
             />
+            <p v-if="passwordForm.errors.current_password" class="text-xs text-rose-600 mt-1 font-medium">
+              {{ passwordForm.errors.current_password }}
+            </p>
           </div>
 
           <div>
@@ -29,6 +32,9 @@
               required 
               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
             />
+            <p v-if="passwordForm.errors.password" class="text-xs text-rose-600 mt-1 font-medium">
+              {{ passwordForm.errors.password }}
+            </p>
           </div>
 
           <div>
@@ -39,6 +45,9 @@
               required 
               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
             />
+            <p v-if="passwordForm.errors.password_confirmation" class="text-xs text-rose-600 mt-1 font-medium">
+              {{ passwordForm.errors.password_confirmation }}
+            </p>
           </div>
 
           <button 
@@ -55,26 +64,21 @@
       <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
         <div class="flex items-center justify-between mb-4">
           <div>
-            <h2 class="text-base font-semibold text-slate-800">Active Browser Sessions</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Manage and revoke your active sessions on other browsers and devices.</p>
+            <h2 class="text-base font-semibold text-slate-800">Current Browser Session</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Your account is currently authenticated on this device.</p>
           </div>
-          <button @click="revokeOtherSessions" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium rounded-xl text-xs transition-all border border-rose-200">
-            Revoke Other Sessions
-          </button>
+          <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold text-[10px] rounded-full border border-emerald-200">
+            Active Now
+          </span>
         </div>
 
         <div class="divide-y divide-slate-100">
           <div class="py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <span class="text-2xl">💻</span>
-              <div>
-                <p class="text-xs font-semibold text-slate-800">Mac OS - Chrome (This Device)</p>
-                <p class="text-[10px] text-slate-400">127.0.0.1 • Last Active: Just now</p>
-              </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-800">{{ $page.props.auth?.user?.name || 'Authenticated User' }}</p>
+              <p class="text-[11px] text-slate-400">{{ $page.props.auth?.user?.email }}</p>
             </div>
-            <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-semibold text-[10px] rounded-full border border-emerald-200">
-              Active Now
-            </span>
+            <span class="text-xs text-slate-500">Current Session</span>
           </div>
         </div>
       </div>
@@ -93,14 +97,8 @@ const passwordForm = useForm({
 });
 
 const updatePassword = () => {
-  passwordForm.put('/profile/password', {
+  passwordForm.post('/profile/password', {
     onSuccess: () => passwordForm.reset(),
   });
-};
-
-const revokeOtherSessions = () => {
-  if (confirm('Are you sure you want to revoke all other active sessions?')) {
-    // Revoke action
-  }
 };
 </script>

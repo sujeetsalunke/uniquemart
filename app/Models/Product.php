@@ -24,17 +24,42 @@ class Product extends Model
         'gst_rate',
         'base_cost',
         'selling_price',
+        'show_price',
         'moq',
+        'uom',
+        'fabric_id',
         'short_description',
         'long_description',
+        'meta_title',
+        'meta_description',
+        'meta_keywords',
+        'occasions_json',
+        'specs_json',
         'is_featured',
         'is_bestseller',
         'is_active',
     ];
 
+    protected $casts = [
+        'occasions_json' => 'array',
+        'specs_json' => 'array',
+        'is_featured' => 'boolean',
+        'is_bestseller' => 'boolean',
+        'is_active' => 'boolean',
+        'gst_rate' => 'decimal:2',
+        'base_cost' => 'decimal:2',
+        'selling_price' => 'decimal:2',
+        'show_price' => 'boolean',
+    ];
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'category_id');
+    }
+
+    public function fabric(): BelongsTo
+    {
+        return $this->belongsTo(Fabric::class, 'fabric_id');
     }
 
     public function variants(): HasMany
