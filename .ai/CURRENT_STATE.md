@@ -1,5 +1,10 @@
 # Current System State & Audit Findings
 
+## Production Domains (Canonical — 27 December 2026)
+
+- **CRM (Laravel PHP + MySQL on Hostinger):** `https://uniqueworld.co.in/`
+- **Website (Next.js Node.js):** `https://uniqueworldmart.com`
+
 ## Local verification — 18 December 2026
 
 - Connected Email Center events were checked for duplicate triggers, disabled rules and source changes before sending. The isolated SQLite and MySQL suites passed.

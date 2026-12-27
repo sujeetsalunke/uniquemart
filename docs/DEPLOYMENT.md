@@ -18,7 +18,8 @@ Local browser access and the populated MySQL database were available for read-on
 | -------------- | ----------------------------- | ------------------------------------ | -------------------------------------- |
 | **Localhost**  | Local engineering and testing | `http://localhost:8080`              | Local MySQL / SQLite                   |
 | **Staging**    | Client UAT & Verification     | `UNKNOWN`                            | `UNKNOWN`                              |
-| **Production** | Unique World CRM (planned)    | `https://uniqueworld.co.in`          | Dedicated Hostinger MySQL; `NEEDS CONFIRMATION` |
+| **Production** | Unique World CRM (Laravel)    | `https://uniqueworld.co.in/`         | Dedicated Hostinger MySQL (`uniqueworld.co.in`) |
+| **Production** | Unique World Website (Next.js)| `https://uniqueworldmart.com`        | Headless via `https://uniqueworld.co.in/api/public` |
 
 The production domain is the agreed target. Hostinger database, backup, and deployment details are not yet verified. See [HOSTINGER_DEPLOYMENT.md](HOSTINGER_DEPLOYMENT.md) for the target-only deployment plan and checkpoints. Do not treat the topology below as verified production configuration.
 
