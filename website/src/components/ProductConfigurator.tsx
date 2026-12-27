@@ -17,17 +17,26 @@ interface ProductConfiguratorProps {
   product: ProductItem;
   customizationOptions: CustomizationOptionItem[];
   printPositions: string[];
+  selectedColor?: string | null;
+  onColorChange?: (color: string | null) => void;
 }
 
 export function ProductConfigurator({
   product,
   customizationOptions,
   printPositions,
+  selectedColor: controlledColor,
+  onColorChange,
 }: ProductConfiguratorProps) {
   const { addItem } = useQuoteBasket();
-  const [selectedColor, setSelectedColor] = useState<string | null>(
+  const [internalColor, setInternalColor] = useState<string | null>(
     product.variants?.[0]?.color || null
   );
+  const selectedColor = controlledColor !== undefined ? controlledColor : internalColor;
+  const setSelectedColor = (color: string | null) => {
+    setInternalColor(color);
+    onColorChange?.(color);
+  };
   const [selectedSize, setSelectedSize] = useState<string | null>(
     product.variants?.[0]?.size || null
   );
@@ -152,7 +161,6 @@ export function ProductConfigurator({
         sku={product.sku}
         moq={product.moq || 1}
         initialQty={pricing.qty}
-        unitPrice={pricing.effectiveUnitPrice}
         selectedColor={selectedColor}
         selectedSize={selectedSize}
         brandingType={activeBranding?.name || null}

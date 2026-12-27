@@ -46,6 +46,14 @@
               </div>
 
               <div>
+                <label class="block font-semibold text-slate-700 mb-1">Brand (Optional)</label>
+                <select v-model="form.brand_id" class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs">
+                  <option :value="null">-- Unbranded / Generic --</option>
+                  <option v-for="b in brands" :key="b.id" :value="b.id">{{ b.name }}</option>
+                </select>
+              </div>
+
+              <div>
                 <label class="block font-semibold text-slate-700 mb-1">Product Name *</label>
                 <input v-model="form.name" type="text" required class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs" />
                 <p v-if="form.errors.name" class="text-rose-600 text-[11px] mt-1">{{ form.errors.name }}</p>
@@ -79,10 +87,30 @@
               </div>
 
               <div :class="activeProfile.show_fabric_spec ? '' : 'sm:col-span-2'">
-                <label class="block font-semibold text-slate-700 mb-1">Replace Product Photo (Optional)</label>
+                <label class="block font-semibold text-slate-700 mb-1">Upload New Primary Photo (Optional)</label>
                 <div class="flex items-center gap-3">
                   <input type="file" accept=".jpg,.jpeg,.png,.webp" @change="onPhotoSelect" class="w-full text-xs text-slate-600" />
                   <img v-if="photoPreview || primaryPhotoUrl" :src="photoPreview || primaryPhotoUrl" alt="Product" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                </div>
+                <div v-if="form.photo" class="mt-2">
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">New Photo Color Tag</label>
+                  <select v-model="form.photo_color" class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs">
+                    <option :value="null">-- All Colors / Default --</option>
+                    <option v-for="c in colors" :key="c.id" :value="c.name">{{ c.name }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div v-if="product.media && product.media.length" class="sm:col-span-2 bg-slate-50/80 border border-slate-200 rounded-xl p-3">
+                <p class="font-semibold text-slate-700 text-xs mb-2">Gallery Media Color Tags</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div v-for="m in product.media" :key="m.id" class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg p-2">
+                    <img :src="m.file_path.startsWith('http') || m.file_path.startsWith('/') ? m.file_path : `/storage/${m.file_path}`" alt="Media" class="w-10 h-10 rounded object-cover shrink-0 border border-slate-100" />
+                    <select v-model="form.media_colors[m.id]" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px]">
+                      <option value="">-- Default / All --</option>
+                      <option v-for="c in colors" :key="c.id" :value="c.name">{{ c.name }}</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -303,6 +331,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-vue-next';
 const props = defineProps({
   product: { type: Object, required: true },
   categories: { type: Array, default: () => [] },
+  brands: { type: Array, default: () => [] },
   fabrics: { type: Array, default: () => [] },
   sizes: { type: Array, default: () => [] },
   colors: { type: Array, default: () => [] },
@@ -336,6 +365,7 @@ const form = useForm({
   name: props.product.name || '',
   sku: props.product.sku || '',
   category_id: props.product.category_id || '',
+  brand_id: props.product.brand_id || null,
   hsn_code: props.product.hsn_code || '',
   gst_rate: Number(props.product.gst_rate ?? 18),
   base_cost: Number(props.product.base_cost ?? 0),
@@ -346,6 +376,8 @@ const form = useForm({
   fabric_id: props.product.fabric_id || null,
   short_description: props.product.short_description || '',
   photo: null,
+  photo_color: null,
+  media_colors: Object.fromEntries((props.product.media || []).map(m => [m.id, m.color_name || ''])),
   variants: (props.product.variants || []).map(v => ({
     id: v.id,
     variant_sku: v.variant_sku,

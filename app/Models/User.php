@@ -45,6 +45,11 @@ class User extends Authenticatable
         return $this->belongsTo(Company::class);
     }
 
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\CompanyResetPassword($token));
+    }
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);

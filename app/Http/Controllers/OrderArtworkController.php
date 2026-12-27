@@ -57,4 +57,17 @@ class OrderArtworkController extends Controller
 
         return back()->with('success', "Artwork v{$artwork->version_number} marked as approved.");
     }
+
+    public function reject(Request $request, Order $order, OrderArtworkProof $artwork): RedirectResponse
+    {
+        $this->ensurePermission('production', 'update');
+        if ($order->company_id !== Auth::user()->company_id || $artwork->order_id !== $order->id
+            || $artwork->company_id !== $order->company_id) {
+            abort(403, 'Unauthorized access.');
+        }
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $this->orderService->rejectArtworkProof($artwork, $data['reason']);
+
+        return back()->with('success', "Artwork v{$artwork->version_number} marked for revision.");
+    }
 }

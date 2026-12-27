@@ -24,6 +24,7 @@ class MasterDataController extends Controller
 
         // Pillar 2: Product & Apparel
         'categories' => 'product_categories',
+        'brands' => 'masters_brands',
         'fabrics' => 'masters_fabrics',
         'sizes' => 'masters_sizes',
         'colors' => 'masters_colors',
@@ -73,6 +74,7 @@ class MasterDataController extends Controller
 
         // Pillar 2: Product & Apparel
         $categories = DB::table('product_categories')->where('company_id', $companyId)->orderBy('sort_order')->get();
+        $brands = DB::table('masters_brands')->where('company_id', $companyId)->orderBy('sort_order')->orderBy('name')->get();
         $fabrics = DB::table('masters_fabrics')->where('company_id', $companyId)->orderBy('id')->get();
         $sizes = DB::table('masters_sizes')->where('company_id', $companyId)->orderBy('sort_order')->get();
         $colors = DB::table('masters_colors')->where('company_id', $companyId)->orderBy('id')->get();
@@ -115,6 +117,7 @@ class MasterDataController extends Controller
 
                 // Pillar 2
                 'categories' => $categories,
+                'brands' => $brands,
                 'fabrics' => $fabrics,
                 'sizes' => $sizes,
                 'colors' => $colors,
@@ -271,6 +274,11 @@ class MasterDataController extends Controller
                 'sort_order' => 'nullable|integer',
                 'is_active' => 'boolean',
             ]),
+            'brands' => $request->validate([
+                'name' => ['required', 'string', 'max:100', Rule::unique('masters_brands', 'name')->where('company_id', $companyId)->ignore($id)],
+                'sort_order' => 'nullable|integer|min:0',
+                'is_active' => 'boolean',
+            ]),
             'fabrics' => $request->validate([
                 'name' => ['required', 'string', 'max:128', Rule::unique('masters_fabrics', 'name')->where('company_id', $companyId)->ignore($id)],
                 'gsm' => 'nullable|string|max:32',
@@ -380,6 +388,10 @@ class MasterDataController extends Controller
             'whatsapp_templates' => $request->validate([
                 'code' => ['required', 'string', 'max:64', Rule::unique('masters_whatsapp_templates', 'code')->where('company_id', $companyId)->ignore($id)],
                 'title' => 'required|string|max:128',
+                'meta_template_name' => ['nullable', 'string', 'max:128', 'regex:/^[a-z0-9_]+$/'],
+                'meta_language' => ['nullable', 'string', 'max:16', 'regex:/^[a-z]{2,3}(_[A-Z]{2})?$/'],
+                'meta_category' => ['nullable', 'string', Rule::in(['UTILITY', 'MARKETING', 'AUTHENTICATION'])],
+                'meta_status' => ['nullable', 'string', Rule::in(['pending', 'approved', 'rejected'])],
                 'template_body' => 'required|string',
                 'available_variables' => 'nullable',
                 'is_active' => 'boolean',
@@ -407,7 +419,7 @@ class MasterDataController extends Controller
      */
     protected function prepareDataForSave(string $type, array $data, int $companyId): array
     {
-        if ($type === 'industries' && !isset($data['slug'])) {
+        if (in_array($type, ['industries', 'brands'], true) && !isset($data['slug'])) {
             $data['slug'] = Str::slug($data['name']);
         }
 
@@ -469,6 +481,7 @@ class MasterDataController extends Controller
             'statuses' => DB::table('leads')->where('company_id', $companyId)->where('status_id', $id)->exists(),
             'lost_reasons' => DB::table('leads')->where('company_id', $companyId)->where('lost_reason_id', $id)->exists(),
             'categories' => DB::table('products')->where('company_id', $companyId)->where('category_id', $id)->exists(),
+            'brands' => DB::table('products')->where('company_id', $companyId)->where('brand_id', $id)->exists(),
             'fabrics' => DB::table('products')->where('company_id', $companyId)->where('fabric_id', $id)->exists(),
             'payment_modes' => DB::table('order_payments')->where('company_id', $companyId)->where('payment_mode_id', $id)->exists(),
             'dispatch_methods' => DB::table('order_dispatches')->where('company_id', $companyId)->where('dispatch_method_id', $id)->exists(),

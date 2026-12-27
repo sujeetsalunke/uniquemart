@@ -44,7 +44,7 @@ class QuotationController extends Controller
         ]);
     }
 
-    public function sendWhatsapp(Request $request, int $id, WhatsappCloudService $whatsapp)
+    public function sendWhatsapp(Request $request, int $id, WhatsappCloudService $whatsapp, QuotationService $quotationService)
     {
         $this->ensurePermission('quotations', 'view');
         $this->ensurePermission('whatsapp', 'create');
@@ -63,23 +63,14 @@ class QuotationController extends Controller
             return back()->withErrors(['whatsapp' => 'A valid customer WhatsApp number is required.']);
         }
 
-        // Meta must be able to retrieve the PDF from the configured public HTTPS origin.
-        $origin = rtrim((string) config('app.url'), '/');
-        $url = parse_url($origin);
-        $host = strtolower($url['host'] ?? '');
-        $ip = filter_var($host, FILTER_VALIDATE_IP);
-        $publicIp = $ip && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
-        if (($url['scheme'] ?? '') !== 'https' || ! $host || isset($url['user']) || isset($url['pass'])
-            || isset($url['query']) || isset($url['fragment']) || $host === 'localhost'
-            || str_ends_with($host, '.localhost') || str_ends_with($host, '.local') || ($ip && ! $publicIp)) {
-            return back()->withErrors(['whatsapp' => 'Set the CRM public HTTPS URL before sending quotation PDFs.']);
+        try {
+            $pdf = $quotationService->generatePdf($quotation)->output();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['whatsapp' => 'Could not generate the quotation PDF.']);
         }
-        $pdfUrl = $origin.route('public.quotation.pdf', ['token' => $quotation->acceptance_token], false);
-        $message = $whatsapp->sendQuotationTemplate($companyId, $digits, $quotation->quotation_number, $pdfUrl, [
-            'lead_id' => $quotation->lead_id,
-            'customer_id' => $quotation->customer_id,
-            'user_id' => Auth::id(),
-        ]);
+        $message = $whatsapp->sendQuotationTemplate($quotation, $digits, $pdf);
         if ($message->status !== 'sent') {
             return back()->withErrors(['whatsapp' => $message->error_message ?: 'WhatsApp could not be sent. Check channel settings.']);
         }
@@ -213,11 +204,6 @@ class QuotationController extends Controller
                 ->orderBy('is_primary', 'desc')
                 ->first();
 
-        $whatsappTemplates = DB::table('masters_whatsapp_templates')
-            ->where('company_id', $companyId)
-            ->where('is_active', true)
-            ->get();
-
         $emailTemplates = \App\Models\EmailTemplate::where('company_id', $companyId)
             ->where('is_active', true)
             ->orderBy('name')
@@ -229,12 +215,17 @@ class QuotationController extends Controller
             ->get();
 
         $whatsappLogs = collect();
-        if ($this->permissionService->hasPermission(Auth::user(), 'whatsapp', 'view')
-            && $quotation->acceptance_token && preg_match('/^[a-zA-Z0-9_-]+$/D', $quotation->acceptance_token)) {
-            $pdfPath = '/q/'.$quotation->acceptance_token.'/pdf';
+        if ($this->permissionService->hasPermission(Auth::user(), 'whatsapp', 'view')) {
+            $pdfPath = $quotation->acceptance_token && preg_match('/^[a-zA-Z0-9_-]+$/D', $quotation->acceptance_token)
+                ? '/q/'.$quotation->acceptance_token.'/pdf' : null;
             $whatsappLogs = WhatsappMessage::where('company_id', $companyId)
                 ->where('message_type', 'template')
-                ->whereRaw('substr(media_url, -length(?)) = ?', [$pdfPath, $pdfPath])
+                ->where(function ($query) use ($quotation, $pdfPath) {
+                    $query->where('body', $quotation->whatsappHistoryLabel());
+                    if ($pdfPath) {
+                        $query->orWhereRaw('substr(media_url, -length(?)) = ?', [$pdfPath, $pdfPath]);
+                    }
+                })
                 ->latest()->limit(50)
                 ->get(['id', 'phone_number', 'status', 'error_message', 'sent_at', 'delivered_at', 'read_at']);
         }
@@ -242,7 +233,6 @@ class QuotationController extends Controller
         return Inertia::render('Quotations/Show', [
             'quotation' => $quotation,
             'bankAccount' => $bankAccount,
-            'whatsappTemplates' => $whatsappTemplates,
             'emailTemplates' => $emailTemplates,
             'emailLogs' => $emailLogs,
             'whatsappLogs' => $whatsappLogs,

@@ -123,27 +123,52 @@ class DripSequenceService
                 'customer_name' => $lead->contact_name ?: $lead->company_name,
                 'contact_name' => $lead->contact_name ?: $lead->company_name,
                 'company_name' => $company?->name ?? 'Unique World',
+                'step_name' => $sequence->name,
                 'lead_code' => $lead->lead_code,
             ];
 
             $body = $this->emailService->renderTemplate($nextStep->message_body, $vars);
             $subject = $this->emailService->renderTemplate((string) ($nextStep->subject ?? $sequence->name), $vars);
 
+            $skipped = false;
             if ($nextStep->channel === 'email' && $lead->email) {
-                $this->emailService->sendEmail([
-                    'company_id' => $lead->company_id,
-                    'lead_id' => $lead->id,
-                    'to_email' => $lead->email,
-                    'subject' => $subject,
-                    'body_html' => $body,
-                ]);
+                $body = $this->emailService->renderHtmlTemplate($nextStep->message_body, $vars);
+                $marketing = app(EmailMarketingConsent::class)->prepare((int) $lead->company_id, $lead->email, $body);
+                if ($marketing === null) {
+                    $skipped = true;
+                } else {
+                    $this->emailService->sendEmail([
+                        'company_id' => $lead->company_id, 'lead_id' => $lead->id,
+                        'to_email' => $lead->email, 'subject' => $subject, ...$marketing,
+                    ]);
+                }
+            } elseif ($nextStep->channel === 'email') {
+                $skipped = true;
             } elseif ($nextStep->channel === 'whatsapp' && ($lead->whatsapp_number || $lead->phone)) {
-                $this->whatsappService->sendTextMessage(
-                    (int) $lead->company_id,
-                    (string) ($lead->whatsapp_number ?: $lead->phone),
-                    strip_tags($body),
-                    ['lead_id' => $lead->id]
-                );
+                $waPhone = (string) ($lead->whatsapp_number ?: $lead->phone);
+                $approvedFollowup = $this->whatsappService->resolveTemplateForCode((int) $lead->company_id, 'FOLLOWUP_REMINDER');
+                if ($approvedFollowup) {
+                    $params = $this->whatsappService->buildTemplateParameters($approvedFollowup, [
+                        'contact_name' => $lead->contact_name ?: 'Customer',
+                        'quote_code' => $lead->lead_code ?: 'INQ',
+                        'company_name' => $lead->company_name ?: 'Unique World',
+                    ]);
+                    $this->whatsappService->sendTemplateMessage(
+                        (int) $lead->company_id,
+                        $waPhone,
+                        (string) $approvedFollowup->meta_template_name,
+                        (string) ($approvedFollowup->meta_language ?: 'en'),
+                        $params,
+                        ['lead_id' => $lead->id, 'body' => strip_tags($body)]
+                    );
+                } else {
+                    $this->whatsappService->sendTextMessage(
+                        (int) $lead->company_id,
+                        $waPhone,
+                        strip_tags($body),
+                        ['lead_id' => $lead->id]
+                    );
+                }
             } elseif ($nextStep->channel === 'internal_task' && $lead->owner_id) {
                 LeadFollowup::create([
                     'company_id' => $lead->company_id,
@@ -168,8 +193,8 @@ class DripSequenceService
                 'lead_id' => $lead->id,
                 'user_id' => $lead->owner_id,
                 'action_by_name' => 'Drip Engine',
-                'activity_type' => 'drip_step_sent',
-                'description' => "Drip '{$sequence->name}' Step #{$nextStep->step_order} ({$nextStep->channel}) executed.",
+                'activity_type' => $skipped ? 'drip_step_skipped' : 'drip_step_sent',
+                'description' => "Drip '{$sequence->name}' Step #{$nextStep->step_order} ({$nextStep->channel}) ".($skipped ? 'skipped for missing consent or unsubscribe configuration.' : 'executed.'),
             ]);
 
             $followingStep = $steps->first(fn ($s) => (int) $s->step_order > (int) $nextStep->step_order);
@@ -189,7 +214,9 @@ class DripSequenceService
                 ]);
             }
 
-            $executed++;
+            if (! $skipped) {
+                $executed++;
+            }
         }
 
         return $executed;

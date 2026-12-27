@@ -74,3 +74,30 @@ The live navigation and `routes/web.php` expose Inertia web flows for leads/foll
 | `POST` | `/masters/sources` | Add new lead source |
 | `GET` | `/settings/company` | View company profile and settings |
 | `POST` | `/settings/company` | Update company configuration and GST data |
+
+## Email Center routes
+
+Authenticated routes require company settings and email permissions. Writes also require the corresponding Email Center permission and settings update access.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/email-center` | Admin and filtered history; dispatch filters include state, event, dates and entity. |
+| POST | `/email-center/preview` | Render synthetic preview data. |
+| POST | `/email-center/test` | Send an explicitly confirmed sample test. |
+| GET | `/email-center/templates/{key}` | List company versions. |
+| POST | `/email-center/templates/{key}/draft` | Save a new draft. |
+| POST | `/email-center/templates/{key}/publish` | Publish a saved version. |
+| POST | `/email-center/templates/{key}/restore` | Copy an earlier version to a draft. |
+| POST | `/email-center/rules/{key}/dry-run` | Check an authorized sample record without sending. |
+| POST | `/email-center/rules/{key}` | Save a rule; automatic mode requires a valid dry run and confirmation. |
+| POST | `/email-center/preferences` | Record suppression or a permitted preference; marketing consent cannot be granted here. |
+| POST | `/email-center/preferences/lookup` | Look up the company scoped preference for a supplied address. |
+| POST | `/email-center/dispatches/{id}/retry` | Requeue an eligible dispatch. |
+| GET | `/emails/center-templates` | List applicable published manual templates for an authorized record. |
+| GET | `/emails/quotation-template/{quotation}` | Render the authorized published quotation template. |
+
+`POST /emails/send` accepts an `email_center_version_id` and UUID `request_id` for published manual dispatch. Public signed GET/POST routes `/email/consent/{company}/{hash}` and `/email/unsubscribe/{company}/{hash}` require a valid, unexpired signature; POST confirms the action. Website enquiries may submit `marketing_opt_in` and must confirm by email before marketing sends.
+
+Website product enquiries send `items[].product_id`, `items[].quantity` and optional `items[].branding_notes` to `POST /api/public/website-leads`. The CRM calculates prices from its own catalog.
+
+See [operations](EMAIL_CENTER_OPERATIONS.md) for queue behavior and limitations.

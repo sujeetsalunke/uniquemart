@@ -215,6 +215,7 @@ class QuotationService
                 'customer_acceptance_channel' => $channel,
                 'customer_acceptance_evidence_path' => "Accepted via {$channel} by {$signatory}",
             ]);
+            app(EmailCenterEventService::class)->trigger((int) $quotation->company_id, 'quotation_accepted', $quotation->id);
 
             if ($quotation->lead_id) {
                 LeadActivity::create([
@@ -242,6 +243,7 @@ class QuotationService
                 'rejected_at' => now(),
                 'rejection_reason' => $reason,
             ]);
+            app(EmailCenterEventService::class)->trigger((int) $quotation->company_id, 'quotation_rejected_expiring', $quotation->id, 'rejected');
 
             if ($quotation->lead_id) {
                 LeadActivity::create([

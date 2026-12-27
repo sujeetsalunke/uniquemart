@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { MarketingOptIn } from './MarketingOptIn';
 import { Loader2, X } from 'lucide-react';
 import { validateQuickEnquiry } from '@/lib/validators';
+import { buildQuickEnquiryPayload } from '@/lib/quick-enquiry';
 import { Alert } from './ui/Alert';
 import { buttonClasses } from './ui/Button';
 
@@ -14,7 +16,6 @@ interface QuickEnquiryModalProps {
   sku: string;
   moq: number;
   initialQty: number;
-  unitPrice: number;
   selectedColor: string | null;
   selectedSize: string | null;
   brandingType: string | null;
@@ -30,7 +31,6 @@ export function QuickEnquiryModal({
   sku,
   moq,
   initialQty,
-  unitPrice,
   selectedColor,
   selectedSize,
   brandingType,
@@ -41,6 +41,7 @@ export function QuickEnquiryModal({
   const [companyName, setCompanyName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [qty, setQty] = useState(initialQty);
   const [notes, setNotes] = useState('');
   const [honeypot, setHoneypot] = useState('');
@@ -52,6 +53,10 @@ export function QuickEnquiryModal({
   useEffect(() => {
     setQty(initialQty);
   }, [initialQty]);
+
+  useEffect(() => {
+    setMarketingOptIn(false);
+  }, [isOpen, email]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,28 +82,10 @@ export function QuickEnquiryModal({
       const res = await fetch('/api/quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          website_url: honeypot,
-          contact_name: name.trim(),
-          company_name: companyName.trim() || undefined,
-          phone: phone.trim(),
-          email: email.trim() || undefined,
-          is_sample_request: isSampleRequest,
-          notes: notes.trim() || undefined,
-          items: [
-            {
-              product_id: productId,
-              sku,
-              name: productName,
-              qty,
-              unit_price: unitPrice,
-              selected_color: selectedColor,
-              selected_size: selectedSize,
-              branding_type: brandingType,
-              print_position: printPosition,
-            },
-          ],
-        }),
+        body: JSON.stringify(buildQuickEnquiryPayload({
+          name, companyName, phone, email, marketingOptIn, isSampleRequest, notes, honeypot,
+          productId, qty, selectedColor, selectedSize, brandingType, printPosition,
+        })),
       });
 
       const data = (await res.json()) as { lead?: { lead_number?: string }; lead_number?: string; message?: string };
@@ -231,6 +218,7 @@ export function QuickEnquiryModal({
               />
             </div>
 
+            <MarketingOptIn checked={marketingOptIn} onChange={setMarketingOptIn} />
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button type="button" onClick={onClose} className={buttonClasses('secondary', 'sm')}>
                 Cancel

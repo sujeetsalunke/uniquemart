@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\CompanyResetPassword;
 use Database\Seeders\ProductionBootstrapSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -57,7 +57,7 @@ class SecureAdminBootstrapTest extends TestCase
 
         $member = User::where('email', 'member@example.test')->firstOrFail();
         $this->assertSame($company->id, $member->company_id);
-        Notification::assertSentTo($member, ResetPassword::class);
+        Notification::assertSentTo($member, CompanyResetPassword::class, fn ($notification) => $notification->setup === true);
     }
 
     public function test_team_password_reset_sends_a_reset_link_without_replacing_the_password(): void
@@ -81,7 +81,7 @@ class SecureAdminBootstrapTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame($oldHash, $member->fresh()->password);
-        Notification::assertSentTo($member, ResetPassword::class);
+        Notification::assertSentTo($member, CompanyResetPassword::class, fn ($notification) => $notification->setup === false);
     }
 
     private function createSuperAdmin(): array

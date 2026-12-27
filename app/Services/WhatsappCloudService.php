@@ -4,14 +4,18 @@ namespace App\Services;
 
 use App\Models\Lead;
 use App\Models\LeadActivity;
+use App\Models\Quotation;
 use App\Models\Setting;
 use App\Models\WhatsappMessage;
+use App\Models\WhatsappTemplate;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 
 class WhatsappCloudService
 {
+    private const GRAPH_VERSION = 'v25.0';
+
     public function getConfig(int $companyId): array
     {
         $settings = Setting::where('company_id', $companyId)
@@ -93,27 +97,148 @@ class WhatsappCloudService
     }
 
     /**
-     * Send the configured approved template with a PDF document header.
+     * Resolve an active, Meta-approved template by its CRM template code.
      */
-    public function sendQuotationTemplate(int $companyId, string $phone, string $number, string $pdfUrl, array $context = []): WhatsappMessage
+    public function resolveTemplateForCode(int $companyId, string $code): ?WhatsappTemplate
     {
-        $cfg = $this->getConfig($companyId);
+        $template = WhatsappTemplate::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('code', $code)
+            ->where('is_active', true)
+            ->whereNotNull('meta_template_name')
+            ->where('meta_template_name', '!=', '')
+            ->where('meta_status', 'approved')
+            ->first();
+
+        return $template ?: null;
+    }
+
+    /**
+     * Build ordered Meta {{1}}..{{N}} body parameter strings from template available_variables.
+     */
+    public function buildTemplateParameters(WhatsappTemplate $template, array $variables): array
+    {
+        $orderedKeys = is_array($template->available_variables) ? $template->available_variables : [];
+        $params = [];
+
+        foreach ($orderedKeys as $rawKey) {
+            $cleanKey = trim((string) $rawKey, '{} ');
+            $val = $variables[$rawKey] ?? $variables[$cleanKey] ?? null;
+            $str = trim((string) $val);
+            if ($str === '') {
+                $str = str_contains($cleanKey, 'contact') ? 'Customer' : 'N/A';
+            }
+            $params[] = mb_substr($str, 0, 1024);
+        }
+
+        return $params;
+    }
+
+    /**
+     * Send a Meta-approved WhatsApp template message with ordered {{1}}..{{N}} body parameters.
+     */
+    public function sendTemplateMessage(
+        int $companyId,
+        string $toPhone,
+        string $templateName,
+        string $languageCode = 'en',
+        array $bodyParams = [],
+        array $context = []
+    ): WhatsappMessage {
+        $normalized = $this->normalizePhone($toPhone);
+        $userId = $context['user_id'] ?? Auth::id();
+        $renderedBody = (string) ($context['body'] ?? ('[Template: ' . $templateName . ']'));
+
         $msg = WhatsappMessage::create([
             'company_id' => $companyId,
             'lead_id' => $context['lead_id'] ?? null,
             'customer_id' => $context['customer_id'] ?? null,
-            'user_id' => $context['user_id'] ?? Auth::id(),
+            'user_id' => $userId,
+            'direction' => 'outbound',
+            'phone_number' => $normalized,
+            'message_type' => 'template',
+            'template_name' => $templateName,
+            'body' => $renderedBody,
+            'status' => 'pending',
+        ]);
+
+        $templatePayload = [
+            'name' => $templateName,
+            'language' => ['code' => $languageCode ?: 'en'],
+        ];
+
+        $cleanParams = array_values(array_filter(
+            array_map(fn ($v) => trim((string) $v), $bodyParams),
+            fn ($v) => $v !== ''
+        ));
+        if (! empty($cleanParams)) {
+            $templatePayload['components'] = [[
+                'type' => 'body',
+                'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => $v], $cleanParams),
+            ]];
+        }
+
+        return $this->dispatchMessage($msg, $this->getConfig($companyId), [
+            'type' => 'template',
+            'template' => $templatePayload,
+        ]);
+    }
+
+    /**
+     * Upload the generated PDF and send the approved document template by media ID.
+     */
+    public function sendQuotationTemplate(Quotation $quotation, string $phone, string $pdf): WhatsappMessage
+    {
+        $companyId = (int) $quotation->company_id;
+        $cfg = $this->getConfig($companyId);
+        $msg = WhatsappMessage::create([
+            'company_id' => $companyId,
+            'lead_id' => $quotation->lead_id,
+            'customer_id' => $quotation->customer_id,
+            'user_id' => Auth::id(),
             'direction' => 'outbound',
             'phone_number' => $this->normalizePhone($phone),
             'message_type' => 'template',
             'template_name' => $cfg['quote_template_name'],
-            'body' => "Quotation {$number}",
-            'media_url' => $pdfUrl,
+            'body' => $quotation->whatsappHistoryLabel(),
             'status' => 'pending',
         ]);
 
         if (! $cfg['quote_template_name'] || ! $cfg['quote_template_language']) {
             $msg->update(['status' => 'failed', 'error_message' => 'Configure the approved quotation template and language in Company Settings.']);
+
+            return $msg->fresh();
+        }
+
+        if (! $cfg['enabled'] || empty($cfg['phone_number_id']) || empty($cfg['access_token'])) {
+            $msg->update(['status' => 'failed', 'error_message' => 'Cloud API is not configured. Check Company Settings.']);
+
+            return $msg->fresh();
+        }
+        if (! str_starts_with($pdf, '%PDF-')) {
+            $msg->update(['status' => 'failed', 'error_message' => 'The generated quotation is not a valid PDF.']);
+
+            return $msg->fresh();
+        }
+
+        $safeNumber = trim(preg_replace('/[^A-Za-z0-9_-]+/', '-', $quotation->quotation_number), '-');
+        $filename = 'Quotation-'.substr($safeNumber ?: (string) $quotation->id, 0, 80).'.pdf';
+        try {
+            $upload = Http::withToken($cfg['access_token'])
+                ->timeout(30)
+                ->attach('file', $pdf, $filename, ['Content-Type' => 'application/pdf'])
+                ->post('https://graph.facebook.com/'.self::GRAPH_VERSION."/{$cfg['phone_number_id']}/media", [
+                    'messaging_product' => 'whatsapp',
+                    'type' => 'application/pdf',
+                ]);
+            $mediaId = $upload->json('id');
+            if (! $upload->successful() || ! is_string($mediaId) || $mediaId === '') {
+                $msg->update(['status' => 'failed', 'error_message' => 'WhatsApp could not upload the quotation PDF. Check the Cloud API settings.']);
+
+                return $msg->fresh();
+            }
+        } catch (\Throwable) {
+            $msg->update(['status' => 'failed', 'error_message' => 'WhatsApp could not upload the quotation PDF.']);
 
             return $msg->fresh();
         }
@@ -126,9 +251,9 @@ class WhatsappCloudService
                 'components' => [
                     ['type' => 'header', 'parameters' => [[
                         'type' => 'document',
-                        'document' => ['link' => $pdfUrl, 'filename' => 'Quotation.pdf'],
+                        'document' => ['id' => $mediaId, 'filename' => $filename],
                     ]]],
-                    ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $number]]],
+                    ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $quotation->quotation_number]]],
                 ],
             ],
         ]);
@@ -146,7 +271,7 @@ class WhatsappCloudService
         }
 
         try {
-            $endpoint = "https://graph.facebook.com/v20.0/{$cfg['phone_number_id']}/messages";
+            $endpoint = 'https://graph.facebook.com/'.self::GRAPH_VERSION."/{$cfg['phone_number_id']}/messages";
             $response = Http::withToken($cfg['access_token'])
                 ->timeout(15)
                 ->post($endpoint, array_merge([
@@ -163,9 +288,14 @@ class WhatsappCloudService
                     'sent_at' => now(),
                 ]);
             } else {
+                $errCode = $response->json('error.code');
+                $rawErr = $response->json('error.message') ?? 'WhatsApp did not return a message ID.';
+                if ((int) $errCode === 131047) {
+                    $rawErr = '24h window expired: use an approved Meta Template (' . $rawErr . ')';
+                }
                 $msg->update([
                     'status' => 'failed',
-                    'error_message' => mb_substr($response->json('error.message') ?? 'WhatsApp did not return a message ID.', 0, 500),
+                    'error_message' => mb_substr($rawErr, 0, 500),
                 ]);
             }
         } catch (\Throwable $e) {

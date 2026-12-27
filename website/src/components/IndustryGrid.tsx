@@ -1,75 +1,47 @@
 import Link from 'next/link';
-import { Briefcase, Building2, Cpu, Factory, GraduationCap, HeartPulse } from 'lucide-react';
+import {
+  Briefcase,
+  Building2,
+  Cpu,
+  Factory,
+  GraduationCap,
+  HeartPulse,
+  ShoppingBag,
+  Utensils,
+} from 'lucide-react';
 
 const INDUSTRIES = [
-  {
-    name: 'IT, SaaS & Tech',
-    slug: 'it-tech',
-    summary: 'Onboarding welcome kits, laptop backpacks, and custom hoodies.',
-    Icon: Cpu,
-  },
-  {
-    name: 'Pharma & Healthcare',
-    slug: 'pharma-healthcare',
-    summary: 'Doctor desk gifts, insulated flasks, and conference stationery.',
-    Icon: HeartPulse,
-  },
-  {
-    name: 'BFSI & FinTech',
-    slug: 'bfsi-fintech',
-    summary: 'Executive leatherette gift boxes, metal pens, and client hampers.',
-    Icon: Briefcase,
-  },
-  {
-    name: 'Manufacturing & Auto',
-    slug: 'manufacturing-auto',
-    summary: 'Safety uniforms, embroidered polos, and dealer meet awards.',
-    Icon: Factory,
-  },
-  {
-    name: 'Education & EdTech',
-    slug: 'education-edtech',
-    summary: 'Alumni merchandise, student kits, backpacks, and event tees.',
-    Icon: GraduationCap,
-  },
-  {
-    name: 'Enterprise & Consulting',
-    slug: 'enterprise-consulting',
-    summary: 'Milestone trophies, annual day apparel, and festive gifting.',
-    Icon: Building2,
-  },
+  { name: 'IT & Tech', slug: 'it-tech', Icon: Cpu },
+  { name: 'Manufacturing', slug: 'manufacturing-auto', Icon: Factory },
+  { name: 'BFSI', slug: 'bfsi-fintech', Icon: Briefcase },
+  { name: 'Healthcare', slug: 'pharma-healthcare', Icon: HeartPulse },
+  { name: 'Education', slug: 'education-edtech', Icon: GraduationCap },
+  { name: 'Retail', slug: 'enterprise-consulting', Icon: ShoppingBag },
+  { name: 'Hospitality', slug: 'enterprise-consulting', Icon: Utensils },
+  { name: '& More', slug: 'enterprise-consulting', Icon: Building2 },
 ];
 
 export function IndustryGrid() {
   return (
-    <section className="py-16 sm:py-20 bg-white border-y border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <p className="text-xs font-heading font-semibold uppercase tracking-widest text-slate-500">Industries We Serve</p>
-            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#0F172A]">
-              Tailored Merchandise for Every Sector
-            </h2>
-          </div>
-          <Link href="/products" className="text-xs font-heading font-semibold text-[#DC2626] hover:underline">
-            Explore Full Catalog →
-          </Link>
+    <section className="bg-white border-y border-[#E2E4E7] py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="shrink-0">
+          <h2 className="font-heading text-lg font-bold text-[#181A1C]">
+            Industries We Serve
+          </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {INDUSTRIES.map(({ name, slug, summary, Icon }) => (
+        <div className="grid grid-cols-4 sm:grid-cols-8 divide-x divide-[#E2E4E7] flex-1">
+          {INDUSTRIES.map(({ name, slug, Icon }) => (
             <Link
-              key={slug}
+              key={name}
               href={`/industries/${slug}`}
-              className="group p-6 rounded-xl border border-slate-200 bg-[#F8FAFC]/70 hover:bg-white hover:border-[#0F172A]/40 hover:shadow-md transition-all duration-200 space-y-3"
+              className="group px-2 py-2 flex flex-col items-center justify-center gap-1.5 text-center hover:text-[#D32027] transition-colors"
             >
-              <div className="w-10 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-[#0F172A] group-hover:border-[#DC2626] group-hover:text-[#DC2626] transition-colors">
-                <Icon className="w-5 h-5" />
-              </div>
-              <h3 className="font-heading font-bold text-base text-[#0F172A] group-hover:text-[#DC2626] transition-colors">
+              <Icon className="w-5 h-5 text-[#181A1C] group-hover:text-[#D32027] transition-colors stroke-[1.75]" />
+              <span className="text-xs font-heading font-semibold text-[#181A1C] group-hover:text-[#D32027] leading-tight">
                 {name}
-              </h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{summary}</p>
+              </span>
             </Link>
           ))}
         </div>

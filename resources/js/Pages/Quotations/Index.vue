@@ -158,7 +158,6 @@ const emailMergeVars = computed(() => {
     quotation_number: q.quotation_number,
     grand_total: Number(q.total_amount || 0).toLocaleString('en-IN'),
     company_name: page.props.auth?.user?.company?.name || '',
-    public_quote_url: `${window.location.origin}/q/${q.acceptance_token}`,
   };
 });
 

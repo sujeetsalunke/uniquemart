@@ -22,6 +22,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <EmailCenterHistoryLink type="order" :id="order.id" />
           <button
             v-if="order.status === 'confirmed'"
             @click="transitionTo('in_production')"
@@ -188,7 +189,10 @@
             <div v-if="proof.status === 'approved'" class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-[11px] text-emerald-800">
               Approved by <strong>{{ proof.client_approved_by }}</strong> via {{ proof.approval_channel }}
             </div>
-            <div v-else class="pt-2 border-t border-slate-100 flex items-center gap-2">
+            <div v-else-if="proof.status === 'rejected'" class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+              Revision requested: {{ proof.rejection_reason }}
+            </div>
+            <div v-else class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
               <input
                 v-model="approvalNames[proof.id]"
                 type="text"
@@ -201,6 +205,7 @@
               >
                 Mark Approved
               </button>
+              <button type="button" @click="rejectProof(proof.id)" class="px-3 py-1.5 bg-amber-100 text-amber-800 text-xs font-bold rounded-lg">Request revision</button>
             </div>
           </div>
           <div v-if="!order.artwork_proofs?.length" class="md:col-span-2 bg-white border border-dashed border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400">
@@ -592,6 +597,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
+import EmailCenterHistoryLink from '@/Components/EmailCenterHistoryLink.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import SendEmailModal from '@/Components/SendEmailModal.vue';
 
@@ -703,6 +709,12 @@ const approveProof = (proofId) => {
     client_approved_by: approvalNames[proofId] || 'Client Approved',
     approval_channel: 'whatsapp',
   });
+};
+
+const rejectProof = (proofId) => {
+  const reason = window.prompt('Enter the reason for requesting a revision:');
+  if (!reason?.trim()) return;
+  router.post(`/orders/${props.order.id}/artworks/${proofId}/reject`, { reason: reason.trim() }, { preserveScroll: true });
 };
 
 const submitNewStage = () => {

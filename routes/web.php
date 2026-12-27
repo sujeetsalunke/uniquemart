@@ -36,6 +36,15 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+Route::get('/email/unsubscribe/{company}/{hash}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'show'])
+    ->whereNumber('company')->where('hash', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:30,1'])->name('email.unsubscribe');
+Route::post('/email/unsubscribe/{company}/{hash}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'confirm'])
+    ->whereNumber('company')->where('hash', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:30,1']);
+Route::get('/email/consent/{company}/{hash}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'showOptIn'])
+    ->whereNumber('company')->where('hash', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:30,1'])->name('email.consent.confirm');
+Route::post('/email/consent/{company}/{hash}', [\App\Http\Controllers\EmailUnsubscribeController::class, 'confirmOptIn'])
+    ->whereNumber('company')->where('hash', '[a-f0-9]{64}')->middleware(['signed:relative', 'throttle:30,1']);
+
 if (app()->environment('local')) {
     Route::get('/dev/login-as-admin', function () {
         Auth::login(\App\Models\User::first());
@@ -212,10 +221,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/settings/company', [SettingController::class, 'index'])->name('settings.company');
     Route::post('/settings/company', [SettingController::class, 'update'])->name('settings.company.update');
-    Route::post('/settings/company/test-email', [SettingController::class, 'testEmail'])->name('settings.company.test-email');
+    Route::post('/settings/company/test-email', [SettingController::class, 'testEmail'])->middleware('throttle:5,1')->name('settings.company.test-email');
+    Route::post('/settings/company/check-email', [SettingController::class, 'checkEmail'])->middleware('throttle:5,1')->name('settings.company.check-email');
+    Route::get('/email-center', [\App\Http\Controllers\EmailCenterController::class, 'index'])->name('email-center.index');
+    Route::post('/email-center/preview', [\App\Http\Controllers\EmailCenterController::class, 'preview'])->middleware('throttle:60,1')->name('email-center.preview');
+    Route::post('/email-center/test', [\App\Http\Controllers\EmailCenterController::class, 'sendPreviewTest'])->middleware('throttle:5,1')->name('email-center.test');
+    Route::post('/email-center/branding', [\App\Http\Controllers\EmailCenterController::class, 'updateBrand'])->name('email-center.branding');
+    Route::get('/email-center/templates/{key}', [\App\Http\Controllers\EmailCenterController::class, 'versions'])->name('email-center.versions');
+    Route::post('/email-center/templates/{key}/draft', [\App\Http\Controllers\EmailCenterController::class, 'saveDraft'])->name('email-center.draft');
+    Route::post('/email-center/templates/{key}/publish', [\App\Http\Controllers\EmailCenterController::class, 'publish'])->name('email-center.publish');
+    Route::post('/email-center/templates/{key}/restore', [\App\Http\Controllers\EmailCenterController::class, 'restore'])->name('email-center.restore');
+    Route::post('/email-center/rules/{key}', [\App\Http\Controllers\EmailCenterController::class, 'saveRule'])->name('email-center.rule');
+    Route::post('/email-center/rules/{key}/dry-run', [\App\Http\Controllers\EmailCenterController::class, 'dryRun'])->middleware('throttle:30,1')->name('email-center.dry-run');
+    Route::post('/email-center/preferences', [\App\Http\Controllers\EmailCenterController::class, 'preference'])->name('email-center.preference');
+    Route::post('/email-center/preferences/lookup', [\App\Http\Controllers\EmailCenterController::class, 'lookupPreference'])->middleware('throttle:30,1')->name('email-center.preference.lookup');
+    Route::post('/email-center/dispatches/{id}/retry', [\App\Http\Controllers\EmailCenterController::class, 'retry'])->whereNumber('id')->name('email-center.retry');
 
     // Priority 2: Email CRM & Notifications & 2-Way WhatsApp
     Route::post('/emails/send', [\App\Http\Controllers\EmailController::class, 'send'])->name('emails.send');
+    Route::get('/emails/quotation-template/{quotation}', [\App\Http\Controllers\EmailController::class, 'quotationTemplate'])->whereNumber('quotation')->name('emails.quotation-template');
+    Route::get('/emails/center-templates', [\App\Http\Controllers\EmailController::class, 'centerTemplates'])->name('emails.center-templates');
     Route::post('/notifications/{notification}/read', [\App\Http\Controllers\NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/notifications/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
     Route::post('/whatsapp/send', [\App\Http\Controllers\WhatsappController::class, 'send'])->name('whatsapp.send');
@@ -306,6 +331,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/artworks', [OrderArtworkController::class, 'store'])->name('orders.artworks.store');
     Route::post('/orders/{order}/artworks/{artwork}/approve', [OrderArtworkController::class, 'approve'])->name('orders.artworks.approve');
+    Route::post('/orders/{order}/artworks/{artwork}/reject', [OrderArtworkController::class, 'reject'])->name('orders.artworks.reject');
     Route::post('/orders/{order}/production-stages', [OrderProductionController::class, 'store'])->name('orders.production.store');
     Route::put('/orders/{order}/production-stages/{stage}', [OrderProductionController::class, 'update'])->name('orders.production.update');
     Route::post('/orders/{order}/dispatches', [OrderDispatchController::class, 'store'])->name('orders.dispatches.store');

@@ -17,6 +17,7 @@ class ProductMedia extends Model
         'company_id',
         'product_id',
         'file_type',
+        'color_name',
         'file_path',
         'is_primary',
         'sort_order',

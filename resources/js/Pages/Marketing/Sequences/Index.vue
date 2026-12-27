@@ -105,6 +105,7 @@
                 </div>
               </div>
               <input v-if="step.channel === 'email'" v-model="step.subject" type="text" placeholder="Email Subject..." class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl" />
+              <button v-if="step.channel === 'email' && centerTemplate" type="button" class="text-sky-700 font-semibold underline" @click="copyCenterTemplate(step)">Copy published Email Center template</button>
               <textarea v-model="step.message_body" rows="2" required placeholder="Message / Task description..." class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl"></textarea>
             </div>
           </div>
@@ -127,9 +128,10 @@ import UiButton from '@/Components/Ui/UiButton.vue';
 import UiCard from '@/Components/Ui/UiCard.vue';
 import UiModal from '@/Components/Ui/UiModal.vue';
 
-defineProps({
+const props = defineProps({
   sequences: { type: Array, default: () => [] },
   leads: { type: Array, default: () => [] },
+  centerTemplate: { type: Object, default: null },
 });
 
 const showModal = ref(false);
@@ -148,6 +150,12 @@ const addStep = () => {
   const lastDay = form.steps[form.steps.length - 1]?.delay_days ?? 0;
   form.steps.push({ delay_days: lastDay + 3, channel: 'email', subject: 'Follow-up from {{company_name}}', message_body: 'Checking in regarding your requirement.' });
 };
+
+function copyCenterTemplate(step) {
+  if (!props.centerTemplate || !window.confirm('Replace this step email subject and message?')) return;
+  step.subject = props.centerTemplate.subject;
+  step.message_body = props.centerTemplate.body_html;
+}
 
 const submitSequence = () => {
   form.post('/marketing/sequences', {

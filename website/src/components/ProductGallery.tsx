@@ -10,6 +10,7 @@ interface ProductGalleryProps {
   sku: string;
   media: ProductMediaItem[];
   crmMediaBaseUrl: string;
+  activeColor?: string | null;
 }
 
 function resolveUrl(item: ProductMediaItem, base: string): string {
@@ -19,10 +20,20 @@ function resolveUrl(item: ProductMediaItem, base: string): string {
   return clean.startsWith('storage/') ? `${base}/${clean}` : `${base}/storage/${clean}`;
 }
 
-export function ProductGallery({ productName, sku, media, crmMediaBaseUrl }: ProductGalleryProps) {
+export function ProductGallery({ productName, sku, media, crmMediaBaseUrl, activeColor }: ProductGalleryProps) {
   const images = media.filter((m) => m.file_type === 'image' || !m.file_type);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!activeColor) return;
+    const idx = images.findIndex(
+      (m) => m.color_name && m.color_name.toLowerCase() === activeColor.toLowerCase()
+    );
+    if (idx >= 0) {
+      setSelectedIndex(idx);
+    }
+  }, [activeColor, images]);
 
   useEffect(() => {
     if (!lightboxOpen) return;

@@ -47,7 +47,7 @@ class ProductController extends Controller
         $this->ensurePermission('products', 'view');
         $companyId = Auth::user()->company_id;
         $products = Product::where('company_id', $companyId)
-            ->with(['category.parent', 'variants', 'bulkPricing', 'media', 'fabric'])
+            ->with(['category.parent', 'brand', 'variants', 'bulkPricing', 'media', 'fabric'])
             ->orderBy('id', 'desc')
             ->get();
 
@@ -80,6 +80,7 @@ class ProductController extends Controller
             $product = Product::create([
                 'company_id' => $companyId,
                 'category_id' => $validated['category_id'],
+                'brand_id' => $validated['brand_id'] ?? null,
                 'sku' => $validated['sku'],
                 'name' => $validated['name'],
                 'slug' => $this->uniqueSlug($companyId, $validated['name']),
@@ -106,6 +107,7 @@ class ProductController extends Controller
                     'company_id' => $companyId,
                     'product_id' => $product->id,
                     'file_type' => 'image',
+                    'color_name' => $validated['photo_color'] ?? null,
                     'file_path' => $path,
                     'is_primary' => true,
                     'sort_order' => 1,
@@ -174,6 +176,7 @@ class ProductController extends Controller
         DB::transaction(function () use ($validated, $request, $product, $companyId) {
             $product->update([
                 'category_id' => $validated['category_id'],
+                'brand_id' => $validated['brand_id'] ?? null,
                 'sku' => $validated['sku'],
                 'name' => $validated['name'],
                 'slug' => $this->uniqueSlug($companyId, $validated['name'], $product->id),
@@ -193,6 +196,15 @@ class ProductController extends Controller
                 'meta_keywords' => $validated['meta_keywords'] ?? null,
             ]);
 
+            if (! empty($validated['media_colors']) && is_array($validated['media_colors'])) {
+                foreach ($validated['media_colors'] as $mediaId => $colorName) {
+                    ProductMedia::where('company_id', $companyId)
+                        ->where('product_id', $product->id)
+                        ->where('id', (int) $mediaId)
+                        ->update(['color_name' => $colorName ?: null]);
+                }
+            }
+
             if ($request->hasFile('photo')) {
                 $path = $request->file('photo')->store("products/{$companyId}", 'public');
                 ProductMedia::where('product_id', $product->id)->update(['is_primary' => false]);
@@ -200,6 +212,7 @@ class ProductController extends Controller
                     'company_id' => $companyId,
                     'product_id' => $product->id,
                     'file_type' => 'image',
+                    'color_name' => $validated['photo_color'] ?? null,
                     'file_path' => $path,
                     'is_primary' => true,
                     'sort_order' => 1,
@@ -346,6 +359,7 @@ class ProductController extends Controller
 
         return [
             'categories' => $categories,
+            'brands' => DB::table('masters_brands')->where('company_id', $companyId)->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(),
             'customizationOptions' => CustomizationOption::where('company_id', $companyId)->get(),
             'fabrics' => DB::table('masters_fabrics')->where('company_id', $companyId)->where('is_active', true)->get(),
             'sizes' => DB::table('masters_sizes')->where('company_id', $companyId)->where('is_active', true)->orderBy('sort_order')->get(),

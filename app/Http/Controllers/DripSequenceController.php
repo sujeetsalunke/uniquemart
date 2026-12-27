@@ -37,10 +37,12 @@ class DripSequenceController extends Controller
             ->whereNull('lost_at')
             ->orderByDesc('lead_score')
             ->get(['id', 'lead_code', 'company_name', 'contact_name', 'lead_score']);
+        $publishedStep = app(\App\Services\EmailCenterTemplateService::class)->published((int) $companyId, 'drip_step');
 
         return Inertia::render('Marketing/Sequences/Index', [
             'sequences' => $sequences,
             'leads' => $leads,
+            'centerTemplate' => $publishedStep?->only(['subject', 'body_html']),
         ]);
     }
 

@@ -30,6 +30,9 @@ class WhatsappController extends Controller
             'lead_id' => ['nullable', 'integer', Rule::exists('leads', 'id')->where('company_id', $companyId)],
             'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')->where('company_id', $companyId)],
             'template_name' => ['nullable', 'string', 'max:128'],
+            'template_code' => ['nullable', 'string', 'max:64'],
+            'template_params' => ['nullable', 'array'],
+            'template_params.*' => ['nullable', 'string', 'max:1024'],
         ]);
 
         if (! empty($validated['lead_id'])) {
@@ -42,17 +45,35 @@ class WhatsappController extends Controller
             $this->ensureRecordScope('customers', 'update', $customer->account_owner_id, $customer->company_id);
         }
 
-        $msg = $waService->sendTextMessage(
-            (int) Auth::user()->company_id,
-            $validated['phone_number'],
-            $validated['body'],
-            [
-                'lead_id' => $validated['lead_id'] ?? null,
-                'customer_id' => $validated['customer_id'] ?? null,
-                'template_name' => $validated['template_name'] ?? null,
-                'user_id' => Auth::id(),
-            ]
-        );
+        $context = [
+            'lead_id' => $validated['lead_id'] ?? null,
+            'customer_id' => $validated['customer_id'] ?? null,
+            'template_name' => $validated['template_name'] ?? null,
+            'user_id' => Auth::id(),
+            'body' => $validated['body'],
+        ];
+
+        $approvedTpl = ! empty($validated['template_code'])
+            ? $waService->resolveTemplateForCode((int) $companyId, (string) $validated['template_code'])
+            : null;
+
+        if ($approvedTpl) {
+            $msg = $waService->sendTemplateMessage(
+                (int) $companyId,
+                $validated['phone_number'],
+                (string) $approvedTpl->meta_template_name,
+                (string) ($approvedTpl->meta_language ?: 'en'),
+                $validated['template_params'] ?? [],
+                $context
+            );
+        } else {
+            $msg = $waService->sendTextMessage(
+                (int) $companyId,
+                $validated['phone_number'],
+                $validated['body'],
+                $context
+            );
+        }
 
         if ($msg->status === 'failed') {
             return back()->with('error', 'WhatsApp API error: ' . ($msg->error_message ?: 'Delivery failed.'));

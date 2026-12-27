@@ -4,6 +4,7 @@
       <!-- Header Actions -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+          <EmailCenterHistoryLink type="quotation" :id="quotation.id" />
           <div class="flex items-center gap-2">
             <h1 class="text-2xl font-black text-slate-900 font-heading">Quotation {{ quotation.quotation_number }}</h1>
             <span class="px-2.5 py-0.5 bg-slate-100 text-slate-800 font-mono font-bold text-xs rounded-md">
@@ -38,14 +39,6 @@
             <span>Create Revision (v{{ quotation.version_number + 1 }})</span>
           </Link>
 
-          <a v-if="canShare"
-            :href="whatsappShareUrl"
-            target="_blank"
-            class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center gap-1.5 font-heading"
-          >
-            <Share2 class="w-4 h-4" />
-            <span>Share link</span>
-          </a>
           <button v-if="can('whatsapp', 'create')" type="button" :disabled="!canShare"
             class="px-3.5 py-2 bg-emerald-700 text-white font-bold rounded-xl text-xs disabled:opacity-40"
             @click="showWhatsappModal = true">Send WhatsApp</button>
@@ -102,7 +95,7 @@
               2
             </div>
             <div class="font-bold text-xs font-heading">Sent to Client</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Link / WhatsApp</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Email / WhatsApp</div>
           </div>
 
           <!-- Step 3: Viewed -->
@@ -386,7 +379,6 @@
         customer_name: clientName,
         quotation_number: quotation.quotation_number,
         grand_total: Number(quotation.total_amount || 0).toLocaleString('en-IN'),
-        public_quote_url: publicUrl,
         company_name: $page.props.auth?.user?.company?.name || 'Unique World',
       }"
     />
@@ -400,7 +392,6 @@ import { Link } from '@inertiajs/vue3';
 import {
   FileDown,
   GitBranch,
-  Share2,
   AlertCircle,
   CheckCircle2,
   Copy,
@@ -412,6 +403,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import SendEmailModal from '@/Components/SendEmailModal.vue';
 import SendQuotationWhatsappModal from '@/Components/SendQuotationWhatsappModal.vue';
 import { usePermissions } from '@/composables/usePermissions';
+import EmailCenterHistoryLink from '@/Components/EmailCenterHistoryLink.vue';
 import { canShareQuotation } from '@/composables/useQuotationSharing';
 
 const { can } = usePermissions();
@@ -419,7 +411,6 @@ const { can } = usePermissions();
 const props = defineProps({
   quotation: { type: Object, required: true },
   bankAccount: { type: Object, default: null },
-  whatsappTemplates: { type: Array, default: () => [] },
   emailTemplates: { type: Array, default: () => [] },
   emailLogs: { type: Array, default: () => [] },
   whatsappLogs: { type: Array, default: () => [] },
@@ -439,30 +430,6 @@ const publicUrl = computed(() => {
 
 const clientName = computed(() => {
   return props.quotation.customer?.contact_person || props.quotation.lead?.contact_name || 'Valued Client';
-});
-
-const clientPhone = computed(() => {
-  const phone = props.quotation.customer?.phone || props.quotation.lead?.whatsapp_number || props.quotation.lead?.phone || '';
-  const digits = phone.replace(/[^0-9]/g, '');
-  return digits.length === 10 ? `91${digits}` : digits;
-});
-
-const whatsappMessage = computed(() => {
-  const tmpl = props.whatsappTemplates.find(t => t.code === 'QUOTE_SHARED');
-  if (tmpl) {
-    const rendered = tmpl.template_body
-      .replaceAll('{contact_name}', clientName.value)
-      .replaceAll('{quote_code}', props.quotation.quotation_number)
-      .replaceAll('{company_name}', props.quotation.company?.name || 'Unique World')
-      .replaceAll('{quote_link}', publicUrl.value);
-    if (!/\{[a-z_]+\}/i.test(rendered)) return rendered;
-  }
-  return `Dear ${clientName.value}, please review your commercial proposal ${props.quotation.quotation_number} here: ${publicUrl.value}`;
-});
-
-const whatsappShareUrl = computed(() => {
-  const phoneParam = clientPhone.value ? `${clientPhone.value}` : '';
-  return `https://wa.me/${phoneParam}?text=${encodeURIComponent(whatsappMessage.value)}`;
 });
 
 const copyLink = () => {

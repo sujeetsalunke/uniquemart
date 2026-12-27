@@ -202,7 +202,7 @@ class LeadManagementB2BTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Leads/Show')
                 ->where('lead.quotations.0.quotation_number', 'QT/26-27/0150')
-                ->where('lead.quotations.0.total_amount', 17700)
+                ->where('lead.quotations.0.total_amount', fn ($amount) => is_numeric($amount) && (float) $amount === 17700.0)
             );
 
         // Quick status transition works

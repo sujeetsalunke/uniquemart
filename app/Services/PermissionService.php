@@ -52,6 +52,15 @@ class PermissionService
             return $permission->scope;
         }
 
+        // Existing roles predate the Email Center modules. Explicit module rows
+        // take precedence; until configured, preserve the previous admin access.
+        if (in_array($module, ['email_center', 'email_publish', 'email_automation', 'email_dispatch', 'email_smtp'], true)
+            && Permission::where('role_id', $user->role_id)->exists()) {
+            $settings = $this->getScope($user, 'settings', $action === 'view' ? 'view' : 'update');
+            $email = $this->getScope($user, 'email', 'view');
+            return $settings === 'company' && $email === 'company' ? 'company' : 'none';
+        }
+
         // Backward-compatible fallback when a role has no seeded DB permission rows yet (e.g., isolated tests)
         if ($user->role && ! Permission::where('role_id', $user->role_id)->exists()) {
             foreach ($this->buildDefaultMatrixForRole($user->role->name) as $row) {
@@ -91,13 +100,22 @@ class PermissionService
         foreach ($rows as $row) {
             $indexed[$row->module][$row->action] = $row->scope;
         }
+        if (! $isSuperAdmin && $rows->isEmpty() && $user->role) {
+            foreach ($this->buildDefaultMatrixForRole($user->role->name) as $row) {
+                $indexed[$row['module']][$row['action']] = $row['scope'];
+            }
+        }
 
         $map = [];
         foreach ($modules as $module) {
             foreach ($actions as $action) {
-                $map[$module][$action] = $isSuperAdmin
-                    ? 'company'
-                    : ($indexed[$module][$action] ?? 'none');
+                $scope = $indexed[$module][$action] ?? null;
+                if ($scope === null && in_array($module, ['email_center', 'email_publish', 'email_automation', 'email_dispatch', 'email_smtp'], true)) {
+                    $settingsAction = $action === 'view' ? 'view' : 'update';
+                    $scope = ($indexed['settings'][$settingsAction] ?? 'none') === 'company'
+                        && ($indexed['email']['view'] ?? 'none') === 'company' ? 'company' : 'none';
+                }
+                $map[$module][$action] = $isSuperAdmin ? 'company' : ($scope ?? 'none');
             }
         }
 

@@ -2,9 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getBootstrapData, getProductBySlug } from '@/lib/crm-api';
-import { ProductGallery } from '@/components/ProductGallery';
 import { DynamicSpecsCard } from '@/components/DynamicSpecsCard';
-import { ProductConfigurator } from '@/components/ProductConfigurator';
+import { ProductDetailInteractive } from '@/components/ProductDetailInteractive';
 import { ProductCard } from '@/components/ProductCard';
 import { WhyUniqueWorld } from '@/components/WhyUniqueWorld';
 
@@ -89,24 +88,24 @@ export default async function ProductDetailPage({
       </nav>
 
       {/* 2-Column Sticky Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-        <div className="lg:col-span-6 lg:sticky lg:top-28 space-y-4">
-          <ProductGallery
-            productName={product.name}
-            sku={product.sku}
-            media={product.media || []}
-            crmMediaBaseUrl={crmMediaBaseUrl}
-          />
-          <DynamicSpecsCard product={product} />
-        </div>
-
-        <div className="lg:col-span-6 space-y-5">
+      <ProductDetailInteractive
+        product={product}
+        customizationOptions={customization_options}
+        printPositions={print_positions}
+        crmMediaBaseUrl={crmMediaBaseUrl}
+        specsSlot={<DynamicSpecsCard product={product} />}
+        headerSlot={
           <div className="space-y-2.5 border-b border-[#E2E4E7] pb-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {product.category?.is_customizable && (
                   <span className="px-3 py-1 rounded-full bg-[#FDECEC] text-[#8F1419] text-xs font-heading font-semibold">
                     Custom Branding
+                  </span>
+                )}
+                {product.brand?.name && (
+                  <span className="px-3 py-1 rounded-full bg-[#E8F4FA] text-[#0077B6] text-xs font-heading font-semibold">
+                    {product.brand.name}
                   </span>
                 )}
                 <span className="text-xs font-heading font-semibold text-[#0077B6]">
@@ -149,14 +148,8 @@ export default async function ProductDetailPage({
               <p className="text-sm text-[#5D5E61] leading-relaxed pt-2">{product.short_description}</p>
             )}
           </div>
-
-          <ProductConfigurator
-            product={product}
-            customizationOptions={customization_options}
-            printPositions={print_positions}
-          />
-        </div>
-      </div>
+        }
+      />
 
       {/* Related Products */}
       {related_products.length > 0 && (

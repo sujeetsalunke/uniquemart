@@ -76,11 +76,12 @@ class RolePermissionMatrixTest extends TestCase
     public function test_role_permission_seeder_populates_all_12_roles_idempotently(): void
     {
         $this->assertSame(12, Role::count());
-        $this->assertSame(12 * 105, Permission::count());
+        $perRole = count(app(PermissionService::class)->getAllModules()) * count(config('permissions.actions'));
+        $this->assertSame(12 * $perRole, Permission::count());
 
         // Re-run to verify idempotency
         $this->seed(RolePermissionSeeder::class);
-        $this->assertSame(12 * 105, Permission::count());
+        $this->assertSame(12 * $perRole, Permission::count());
 
         $telecallerRole = Role::where('name', 'telecaller')->firstOrFail();
         $leadView = Permission::where('role_id', $telecallerRole->id)

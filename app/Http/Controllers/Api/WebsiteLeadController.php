@@ -10,6 +10,7 @@ use App\Models\PrintPosition;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\LeadService;
+use App\Services\EmailMarketingConsent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -124,6 +125,14 @@ class WebsiteLeadController extends Controller
             'lead_priority' => ! empty($mappedItems) ? 'hot' : 'warm',
             'items' => $mappedItems,
         ]);
+
+        if ($request->boolean('marketing_opt_in') && ! empty($validated['email'])) {
+            try {
+                app(EmailMarketingConsent::class)->requestWebsiteOptIn($companyId, $validated['email']);
+            } catch (\Throwable) {
+                // A preference confirmation failure must not discard the enquiry.
+            }
+        }
 
         if ($request->hasFile('logo_file') && $lead->owner_id) {
             $file = $request->file('logo_file');

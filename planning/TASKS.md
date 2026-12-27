@@ -2,11 +2,24 @@
 
 # Prioritized Task Backlog
 
+## Email Center (local implementation)
+
+- [ ] Review and implement the approved template scope in stages: [plan](EMAIL_CENTER_PLAN.md) and [micro tasks](EMAIL_CENTER_TASKS.md).
+- [x] Apply the approved additive [storage proposal](EMAIL_CENTER_STORAGE_PROPOSAL.md) to local MySQL after isolated testing.
+- [x] Connect version publishing and the manual quotation dispatch path; document limits and verify on isolated databases.
+- [x] Connect local event dispatch, marketing email consent, retry controls and record history links. See [operations](../docs/EMAIL_CENTER_OPERATIONS.md).
+- [x] Verify quotation and catalog PDF MIME through a loopback SMTP sink (EC-602).
+- [x] Fix website consent preflight retry and verify concurrent event dispatch on isolated MySQL.
+- [x] Verify connected event stop conditions and Chrome flows; fix Quick Enquiry quantity mapping (EC-315, EC-604, EC-607).
+- [ ] Review remaining business variants, approved document/link sources and release gates. Production deployment and live sends require separate approval.
+
 ## P1 quotation sharing and webhook — 2026-12-16
 
 - [x] Require internal clearance for public acceptance and sharing.
 - [x] Verify webhook signatures and company scope; exempt only the webhook from CSRF.
 - [x] Add quotation list email and WhatsApp actions with permission checks and PDF template support.
+- [x] Generate and upload quotation PDFs for WhatsApp document messages without a public PDF URL.
+- [x] Apply quotation email templates on modal opening and render quotation PDF emails with a branded HTML layout.
 - [x] Run local regression tests and build the CRM assets.
 - [ ] Verify the approved document template and signed delivery callbacks with Meta in an authorized environment before release.
 

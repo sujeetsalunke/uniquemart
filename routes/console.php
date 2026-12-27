@@ -11,3 +11,13 @@ Artisan::command('inspire', function () {
 Schedule::command('leads:check-sla')->hourly();
 Schedule::command('crm:run-automations')->hourly();
 Schedule::command('crm:run-marketing')->hourly();
+
+Artisan::command('email-center:dispatch-due', function (\App\Services\EmailCenterEventService $service) {
+    $this->info('Queued '.$service->dispatchDue().' due dispatches.');
+})->purpose('Queue due Email Center messages');
+Schedule::command('email-center:dispatch-due')->everyMinute()->withoutOverlapping();
+
+Artisan::command('email-center:scan-due', function (\App\Services\EmailCenterEventService $service) {
+    $service->scanDue();
+})->purpose('Evaluate explicitly activated Email Center reminder rules');
+Schedule::command('email-center:scan-due')->everyFiveMinutes()->withoutOverlapping();

@@ -70,7 +70,7 @@ class DynamicMasterScreensIntegrationTest extends TestCase
         );
     }
 
-    public function test_quotation_show_screen_receives_dynamic_bank_account_and_whatsapp_templates(): void
+    public function test_quotation_show_screen_receives_bank_account_and_delivery_history(): void
     {
         $this->actingAs($this->user);
 
@@ -104,7 +104,7 @@ class DynamicMasterScreensIntegrationTest extends TestCase
             ->component('Quotations/Show')
             ->has('quotation')
             ->has('bankAccount')
-            ->has('whatsappTemplates')
+            ->has('whatsappLogs')
         );
     }
 

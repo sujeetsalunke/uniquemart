@@ -17,22 +17,24 @@ export function TestimonialsSection({ testimonials, blogs }: TestimonialsSection
       {/* Testimonials */}
       {testimonials.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-            <div className="space-y-1">
-              <h2 className="font-heading text-2xl sm:text-[28px] font-bold text-[#181A1C]">
+          <div className="space-y-2 text-center">
+            <div className="flex items-center justify-center gap-4">
+              <span className="h-[1.5px] flex-1 max-w-[100px] bg-[#F5B800]" aria-hidden="true" />
+              <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#0B192C]">
                 What Procurement &amp; HR Teams Say
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#66686D]">
-                Feedback from corporate buyers who order welcome kits, apparel, and festive hampers.
-              </p>
+              <span className="h-[1.5px] flex-1 max-w-[100px] bg-[#F5B800]" aria-hidden="true" />
             </div>
+            <p className="text-sm text-[#66686D]">
+              Feedback from corporate buyers who order welcome kits, apparel, and festive hampers.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {testimonials.slice(0, 6).map((item) => (
               <blockquote
                 key={item.id}
-                className="bg-white border border-[#E2E4E7] rounded-xl p-6 flex flex-col justify-between gap-4"
+                className="bg-white border border-[#E2E4E7] hover:border-[#F5B800] transition-colors rounded-2xl p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex gap-1 text-[#F5B800]" aria-label={`${item.rating} out of 5 stars`}>
@@ -43,7 +45,7 @@ export function TestimonialsSection({ testimonials, blogs }: TestimonialsSection
                   <p className="text-sm sm:text-[15px] text-[#5D5E61] leading-relaxed">&ldquo;{item.quote}&rdquo;</p>
                 </div>
                 <footer className="pt-3 border-t border-[#E2E4E7]">
-                  <p className="font-heading font-bold text-sm text-[#181A1C]">{item.client_name}</p>
+                  <p className="font-heading font-bold text-sm text-[#0B192C]">{item.client_name}</p>
                   <p className="text-[13px] text-[#66686D]">
                     {[item.designation, item.company_name].filter(Boolean).join(', ')}
                   </p>

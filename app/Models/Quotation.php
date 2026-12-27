@@ -76,6 +76,11 @@ class Quotation extends Model
             && (! $this->valid_until || ! $this->valid_until->lt(today()));
     }
 
+    public function whatsappHistoryLabel(): string
+    {
+        return "Quotation {$this->quotation_number} (v{$this->version_number})";
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

@@ -1,6 +1,20 @@
 
 # Database Schema & Entity Relationships
 
+## Email Center storage — 16 December 2026
+
+Six additive migrations create five tables. The local `unique_crm` MySQL database has all six migrations recorded and the new tables were empty after migration.
+
+| Table | Purpose and constraints |
+|---|---|
+| `email_center_templates` | One key per company; optional legacy template and published version. The published version must belong to the same template and company. |
+| `email_center_versions` | Versioned subject and HTML; unique version number per template. Company and template references use a composite foreign key. |
+| `email_automation_rules` | One event per company. New rules default to `off`. |
+| `email_dispatches` | One idempotency key per company, state and attempt metadata, optional version in the same company. |
+| `email_recipient_preferences` | Unique company, recipient hash, channel and purpose; consent defaults to `unknown`. |
+
+User attribution and legacy template references require application checks for company ownership. Published version immutability and dispatch state transitions require application enforcement. No data was backfilled. Migration rollback refuses to drop the new tables; disable new application paths and retain records for review.
+
 ## Current audit note — 2026-12-05
 
 phpMyAdmin structure view showed 74 InnoDB tables and 449 rows in the populated local MySQL database. The migration-based table inventory is in [`docs/audits/DATABASE_TABLES.md`](audits/DATABASE_TABLES.md). Older sections below contain stale schema recommendations and missing-table claims; current migrations include order, channel, marketing, reporting-support, and document tables. No destructive or data-integrity queries were run against the populated database.

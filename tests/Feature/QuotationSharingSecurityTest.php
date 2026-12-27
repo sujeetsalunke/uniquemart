@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\EmailLog;
+use App\Models\EmailTemplate;
 use App\Models\Quotation;
 use App\Models\Role;
 use App\Models\Setting;
@@ -12,6 +14,7 @@ use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class QuotationSharingSecurityTest extends TestCase
@@ -126,22 +129,30 @@ class QuotationSharingSecurityTest extends TestCase
 
     public function test_quotation_uses_a_document_template_and_records_api_acceptance(): void
     {
-        config(['app.url' => 'https://crm.example.com']);
+        config(['app.url' => 'http://localhost']);
         $this->setting('wa_enabled', '1');
         $this->setting('wa_phone_number_id', '123');
         $this->setting('wa_access_token', Crypt::encryptString('qa-token'));
         $this->setting('wa_quote_template_name', 'quotation_document');
         $this->setting('wa_quote_template_language', 'en_US');
-        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.qa']]], 200)]);
+        Http::fake([
+            'https://graph.facebook.com/v25.0/123/media' => Http::response(['id' => 'media.qa'], 200),
+            'https://graph.facebook.com/v25.0/123/messages' => Http::response(['messages' => [['id' => 'wamid.qa']]], 200),
+        ]);
         $this->actingAs($this->admin)->post("/quotations/{$this->quote->id}/whatsapp", ['consent_confirmed' => true])
             ->assertSessionHas('success');
-        Http::assertSent(fn ($request) => $request['type'] === 'template'
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/media')
+            && str_contains($request->body(), '%PDF-')
+            && str_contains($request->body(), 'application/pdf')
+            && str_contains($request->body(), 'name="file"'));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/messages') && $request['type'] === 'template'
             && $request['template']['name'] === 'quotation_document'
             && $request['template']['language']['code'] === 'en_US'
-            && $request['template']['components'][0]['parameters'][0]['document']['link'] === 'https://crm.example.com/q/qa-quotation-token/pdf'
+            && $request['template']['components'][0]['parameters'][0]['document'] === ['id' => 'media.qa', 'filename' => 'Quotation-QT-QA-001.pdf']
             && $request['template']['components'][1]['parameters'][0]['text'] === 'QT/QA/001');
         $this->assertDatabaseHas('whatsapp_messages', [
-            'company_id' => $this->company->id, 'wa_message_id' => 'wamid.qa', 'message_type' => 'template', 'status' => 'sent',
+            'company_id' => $this->company->id, 'wa_message_id' => 'wamid.qa', 'message_type' => 'template', 'status' => 'sent', 'media_url' => null,
         ]);
         $this->assertNotNull($this->quote->fresh()->sent_at);
         WhatsappMessage::where('wa_message_id', 'wamid.qa')->update(['status' => 'delivered', 'delivered_at' => now()]);
@@ -149,14 +160,13 @@ class QuotationSharingSecurityTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('whatsappLogs.0.status', 'delivered'));
     }
 
-    public function test_sharing_blocks_unapproved_missing_consent_and_nonpublic_urls(): void
+    public function test_sharing_blocks_unapproved_and_missing_consent(): void
     {
         Http::fake();
         config(['app.url' => 'http://localhost']);
         $url = "/quotations/{$this->quote->id}/whatsapp";
         $this->actingAs($this->admin)->post($url, [])->assertSessionHasErrors('consent_confirmed');
         $this->post($url, ['consent_confirmed' => true])->assertSessionHasErrors('whatsapp');
-        config(['app.url' => 'https://crm.example.com']);
         $this->quote->update(['internal_approval_status' => 'pending']);
         $this->post($url, ['consent_confirmed' => true])->assertSessionHasErrors('whatsapp');
         $this->post('/emails/send', [
@@ -185,5 +195,107 @@ class QuotationSharingSecurityTest extends TestCase
             ->assertSessionHasErrors('whatsapp');
         $this->assertDatabaseHas('whatsapp_messages', ['company_id' => $this->company->id, 'status' => 'failed']);
         $this->assertNull($this->quote->fresh()->sent_at);
+    }
+
+    public function test_failed_pdf_upload_never_sends_a_message(): void
+    {
+        $this->setting('wa_enabled', '1');
+        $this->setting('wa_phone_number_id', '123');
+        $this->setting('wa_access_token', Crypt::encryptString('qa-token'));
+        $this->setting('wa_quote_template_name', 'quotation_document');
+        $this->setting('wa_quote_template_language', 'en_US');
+        Http::fake(['https://graph.facebook.com/v25.0/123/media' => Http::response(['error' => ['message' => 'Rejected']], 400)]);
+
+        $this->actingAs($this->admin)->post("/quotations/{$this->quote->id}/whatsapp", ['consent_confirmed' => true])
+            ->assertSessionHasErrors('whatsapp');
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/messages'));
+        $this->assertNull($this->quote->fresh()->sent_at);
+        $this->assertDatabaseHas('whatsapp_messages', ['company_id' => $this->company->id, 'status' => 'failed']);
+    }
+
+    public function test_quotation_email_wraps_the_message_in_branded_html(): void
+    {
+        Mail::fake();
+        $this->actingAs($this->admin)->post('/emails/send', [
+            'to_email' => 'customer@example.test', 'subject' => 'Quotation', 'body_html' => "Hello\nPlease review the PDF.",
+            'quotation_id' => $this->quote->id, 'attach_quotation_pdf' => true,
+        ])->assertSessionHas('success');
+
+        $log = EmailLog::where('quotation_id', $this->quote->id)->firstOrFail();
+        $this->assertStringContainsString('<!doctype html>', $log->body_html);
+        $this->assertStringContainsString('QA Company', $log->body_html);
+        $this->assertStringContainsString('QT/QA/001', $log->body_html);
+        $this->assertStringContainsString('The quotation PDF is attached', $log->body_html);
+        $this->assertStringContainsString('Please review the PDF.', $log->body_html);
+    }
+
+    public function test_complete_quotation_email_html_is_preserved(): void
+    {
+        Mail::fake();
+        $html = '<!doctype html><html><body><p>Custom design</p></body></html>';
+        $this->actingAs($this->admin)->post('/emails/send', [
+            'to_email' => 'customer@example.test', 'subject' => 'Quotation', 'body_html' => $html,
+            'quotation_id' => $this->quote->id, 'attach_quotation_pdf' => true,
+        ])->assertSessionHas('success');
+
+        $stored = EmailLog::where('quotation_id', $this->quote->id)->firstOrFail()->body_html;
+        $this->assertStringContainsString('<p>Custom design</p>', $stored);
+        $this->assertSame(1, substr_count($stored, '<html'));
+        $this->assertStringNotContainsString('The quotation PDF is attached', $stored);
+    }
+
+    public function test_quotation_email_requires_a_pdf_and_rejects_public_links(): void
+    {
+        Mail::fake();
+        $this->actingAs($this->admin)->post('/emails/send', [
+            'to_email' => 'customer@example.test', 'subject' => 'Quotation',
+            'body_html' => '<p>Review https://crm.example.test/q/qa-quotation-token</p>',
+            'quotation_id' => $this->quote->id,
+        ])->assertSessionHasErrors('quotation_id');
+        $this->assertDatabaseCount('email_logs', 0);
+
+        $this->actingAs($this->admin)->post('/emails/send', [
+            'to_email' => 'customer@example.test', 'subject' => 'Quotation',
+            'body_html' => '<p>Please see the attached quotation.</p>',
+            'quotation_id' => $this->quote->id, 'attach_quotation_pdf' => false,
+        ])->assertSessionHas('success');
+        $log = EmailLog::where('quotation_id', $this->quote->id)->firstOrFail();
+        $this->assertCount(1, $log->attachment_names);
+        $this->assertStringEndsWith('.pdf', $log->attachment_names[0]);
+    }
+
+    public function test_quotation_email_contains_html_text_and_a_pdf_attachment(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->actingAs($this->admin)->post('/emails/send', [
+            'to_email' => 'customer@example.test', 'subject' => 'Quotation',
+            'body_html' => '<p>Please see the attached quotation.</p>',
+            'quotation_id' => $this->quote->id,
+        ])->assertSessionHas('success');
+
+        $message = Mail::mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        $this->assertStringContainsString('Please see the attached quotation.', $message->getHtmlBody());
+        $this->assertStringContainsString('Please see the attached quotation.', $message->getTextBody());
+        $this->assertCount(1, $message->getAttachments());
+        $this->assertSame('application', $message->getAttachments()[0]->getMediaType());
+        $this->assertSame('pdf', $message->getAttachments()[0]->getMediaSubtype());
+    }
+
+    public function test_email_template_saves_safe_formatting_and_removes_executable_html(): void
+    {
+        $this->actingAs($this->admin)->post('/masters/email_templates', [
+            'code' => 'QA_HTML', 'name' => 'QA HTML', 'category' => 'quotation_send',
+            'subject' => 'Quotation', 'is_active' => true,
+            'body_html' => '<p style="color: #123456" onclick="alert(1)">Hello <strong>client</strong></p><script>alert(2)</script><a href="javascript:alert(3)">Bad link</a><a href="https://example.test">Safe link</a>',
+        ])->assertSessionHas('success');
+
+        $html = EmailTemplate::where('code', 'QA_HTML')->firstOrFail()->body_html;
+        $this->assertStringContainsString('<strong>client</strong>', $html);
+        $this->assertStringContainsString('color:#123456', $html);
+        $this->assertStringContainsString('https://example.test', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
     }
 }

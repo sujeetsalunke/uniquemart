@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
 use App\Models\CustomizationOption;
 use App\Models\Fabric;
@@ -19,6 +20,7 @@ use App\Models\WebFaq;
 use App\Models\WebTestimonial;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -59,10 +61,24 @@ class WebsiteCatalogController extends Controller
         return $globalShow ?? $this->globalShowWebsitePrices((int) $p->company_id);
     }
 
-    private function serializeProductSummary(Product $p, ?bool $globalShow = null): array
+    private function serializeProductSummary(Product $p, ?bool $globalShow = null, ?string $preferredColor = null): array
     {
-        $primary = $p->media->firstWhere('is_primary', true) ?? $p->media->firstWhere('file_type', 'image');
+        $colorMedia = $preferredColor
+            ? $p->media->first(fn ($m) => strcasecmp((string) $m->color_name, $preferredColor) === 0)
+            : null;
+        $primary = $colorMedia
+            ?? $p->media->firstWhere('is_primary', true)
+            ?? $p->media->firstWhere('file_type', 'image');
         $showPrice = $this->resolveProductShowPrice($p, $globalShow);
+
+        $colors = collect()
+            ->merge($p->relationLoaded('variants') ? $p->variants->pluck('color') : [])
+            ->merge($p->relationLoaded('media') ? $p->media->pluck('color_name') : [])
+            ->filter(fn ($c) => is_string($c) && trim($c) !== '')
+            ->map(fn ($c) => trim($c))
+            ->unique(fn ($c) => strtolower($c))
+            ->values()
+            ->all();
 
         return [
             'id' => $p->id,
@@ -77,7 +93,13 @@ class WebsiteCatalogController extends Controller
             'is_featured' => (bool) $p->is_featured,
             'is_bestseller' => (bool) $p->is_bestseller,
             'occasions_json' => $p->occasions_json ?? [],
+            'colors' => $colors,
             'image_url' => $this->mediaUrl($primary?->file_path),
+            'brand' => ($p->relationLoaded('brand') && $p->brand) ? [
+                'id' => $p->brand->id,
+                'name' => $p->brand->name,
+                'slug' => $p->brand->slug,
+            ] : null,
             'category' => $p->category ? [
                 'id' => $p->category->id,
                 'name' => $p->category->name,
@@ -194,6 +216,32 @@ class WebsiteCatalogController extends Controller
                 'clients_count' => WebClient::withoutGlobalScopes()->where('company_id', $companyId)->where('is_active', true)->count(),
             ],
             'categories' => $categories->map(fn (ProductCategory $c) => $this->serializeCategory($c))->values(),
+            'brands' => Brand::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('is_active', true)
+                ->withCount(['products' => fn ($pq) => $pq->withoutGlobalScopes()->where('is_active', true)])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'logo_path'])
+                ->map(fn (Brand $b) => [
+                    'id' => $b->id,
+                    'name' => $b->name,
+                    'slug' => $b->slug,
+                    'logo_url' => $this->mediaUrl($b->logo_path),
+                    'products_count' => (int) ($b->products_count ?? 0),
+                ])->values(),
+            'colors' => DB::table('masters_colors')
+                ->where('company_id', $companyId)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->get(['id', 'name', 'hex_code'])
+                ->values(),
+            'fabrics' => Fabric::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'gsm'])
+                ->values(),
             'industries' => $industries->values(),
             'occasions' => [
                 ['slug' => 'diwali-gifts', 'label' => 'Diwali Gifts'],
@@ -360,10 +408,28 @@ class WebsiteCatalogController extends Controller
         $query = Product::withoutGlobalScopes()
             ->where('company_id', $companyId)
             ->where('is_active', true)
-            ->with(['media', 'category']);
+            ->with(['media', 'category', 'brand', 'variants']);
 
         if ($categoryIds !== null) {
             $query->whereIn('category_id', $categoryIds);
+        }
+
+        if ($request->filled('brand')) {
+            $brandSlug = (string) $request->input('brand');
+            $brandId = Brand::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('is_active', true)
+                ->where('slug', $brandSlug)
+                ->value('id');
+            $query->where('brand_id', $brandId ?: -1);
+        }
+
+        $preferredColor = $request->filled('color') ? trim((string) $request->input('color')) : null;
+        if ($preferredColor !== null && $preferredColor !== '') {
+            $query->where(function ($sub) use ($preferredColor) {
+                $sub->whereHas('variants', fn ($vq) => $vq->withoutGlobalScopes()->whereRaw('LOWER(color) = ?', [strtolower($preferredColor)]))
+                    ->orWhereHas('media', fn ($mq) => $mq->withoutGlobalScopes()->whereRaw('LOWER(color_name) = ?', [strtolower($preferredColor)]));
+            });
         }
 
         if ($request->filled('occasion')) {
@@ -384,6 +450,19 @@ class WebsiteCatalogController extends Controller
 
         if ($request->filled('fabric_id')) {
             $query->where('fabric_id', (int) $request->input('fabric_id'));
+        }
+
+        if ($request->filled('fabric')) {
+            $fabricParam = (string) $request->input('fabric');
+            if (is_numeric($fabricParam)) {
+                $query->where('fabric_id', (int) $fabricParam);
+            } else {
+                $fabricIds = Fabric::withoutGlobalScopes()
+                    ->where('company_id', $companyId)
+                    ->where('name', 'like', '%'.trim($fabricParam).'%')
+                    ->pluck('id');
+                $query->whereIn('fabric_id', $fabricIds->isNotEmpty() ? $fabricIds->all() : [-1]);
+            }
         }
 
         if ($request->filled('q')) {
@@ -411,7 +490,7 @@ class WebsiteCatalogController extends Controller
             ->get(['id', 'name']);
 
         return response()->json([
-            'data' => $paginated->getCollection()->map(fn (Product $p) => $this->serializeProductSummary($p))->values(),
+            'data' => $paginated->getCollection()->map(fn (Product $p) => $this->serializeProductSummary($p, null, $preferredColor))->values(),
             'meta' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page' => $paginated->lastPage(),
@@ -466,6 +545,7 @@ class WebsiteCatalogController extends Controller
             ->where('slug', $slug)
             ->with([
                 'category',
+                'brand',
                 'fabric',
                 'media' => fn ($q) => $q->withoutGlobalScopes()->orderBy('sort_order'),
                 'variants' => fn ($q) => $q->withoutGlobalScopes()->where('is_active', true),
@@ -520,10 +600,12 @@ class WebsiteCatalogController extends Controller
                 'meta_description' => $product->meta_description,
                 'meta_keywords' => $product->meta_keywords,
                 'fabric' => $product->fabric ? ['id' => $product->fabric->id, 'name' => $product->fabric->name] : null,
+                'brand' => $product->brand ? ['id' => $product->brand->id, 'name' => $product->brand->name, 'slug' => $product->brand->slug] : null,
                 'category' => $product->category ? $this->serializeCategory($product->category) : null,
                 'media' => $product->media->map(fn ($m) => [
                     'id' => $m->id,
                     'file_type' => $m->file_type,
+                    'color_name' => $m->color_name,
                     'url' => $this->mediaUrl($m->file_path),
                     'is_primary' => (bool) $m->is_primary,
                 ])->values(),

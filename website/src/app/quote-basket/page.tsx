@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MarketingOptIn } from '@/components/MarketingOptIn';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
@@ -16,6 +17,7 @@ export default function QuoteBasketPage() {
   const [companyName, setCompanyName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [email, setEmail] = useState('');
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [phone, setPhone] = useState('');
   const [gstNumber, setGstNumber] = useState('');
   const [deliveryCity, setDeliveryCity] = useState('');
@@ -41,6 +43,7 @@ export default function QuoteBasketPage() {
       formData.append('company_name', companyName.trim());
       formData.append('contact_name', contactPerson.trim());
       formData.append('email', email.trim());
+      if (marketingOptIn) formData.append('marketing_opt_in', '1');
       formData.append('phone', phone.trim());
       if (gstNumber.trim()) formData.append('gst_number', gstNumber.trim().toUpperCase());
       if (deliveryCity.trim()) formData.append('city', deliveryCity.trim());
@@ -360,6 +363,7 @@ export default function QuoteBasketPage() {
 
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-[#66686D]">100% GST invoicing • Digital mockup within 24 hours</p>
+              <MarketingOptIn checked={marketingOptIn} onChange={setMarketingOptIn} />
               <button type="submit" disabled={submitting} className={buttonClasses('primary', 'lg')}>
                 {submitting ? 'Submitting Quote Request...' : 'Submit Bulk Quote Request'}
               </button>

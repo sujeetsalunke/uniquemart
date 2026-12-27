@@ -36,7 +36,9 @@ export function validateQuickEnquiry(fields: {
   if (fields.email.trim() && !isValidEmail(fields.email)) {
     errors.email = 'Please enter a valid work email address.';
   }
-  if (!Number.isFinite(fields.qty) || fields.qty < fields.moq) {
+  if (!Number.isInteger(fields.qty) || fields.qty > 1_000_000) {
+    errors.qty = 'Enter a whole quantity of at most 1,000,000 units.';
+  } else if (fields.qty < fields.moq) {
     errors.qty = `Minimum order quantity for this product is ${fields.moq} units.`;
   }
   return errors;

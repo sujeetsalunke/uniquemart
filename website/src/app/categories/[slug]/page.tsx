@@ -62,6 +62,9 @@ export default async function CategoryListingPage({
   const catalog = await getProducts({
     category: slug,
     occasion: query.occasion,
+    brand: query.brand,
+    color: query.color,
+    fabric: query.fabric,
     min_price: query.min_price,
     max_price: query.max_price,
     moq_max: query.moq_max,
@@ -118,6 +121,9 @@ export default async function CategoryListingPage({
             basePath={`/categories/${slug}`}
             categories={bootstrap.categories}
             occasions={bootstrap.occasions}
+            brands={bootstrap.brands || []}
+            colors={bootstrap.colors || []}
+            fabrics={bootstrap.fabrics || []}
             currentFilters={{ ...query, category: slug }}
           />
         </div>

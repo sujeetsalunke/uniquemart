@@ -1,5 +1,23 @@
 # Current System State & Audit Findings
 
+## Local verification — 18 December 2026
+
+- Connected Email Center events were checked for duplicate triggers, disabled rules and source changes before sending. The isolated SQLite and MySQL suites passed.
+- Chrome checks covered Email Center tabs, selected keyboard and role boundaries, CRM email and quotation WhatsApp dialogs, and website enquiry paths at desktop and 375px widths. Quick product enquiry payload mapping was corrected to send CRM quantity and branding fields.
+- No production deployment, main database changes or external sends were made. Website fonts were served locally for the isolated Chrome run; inbox delivery and staging remain unverified.
+
+## Email Center event integration — 2026-12-16
+
+- Local code connects manual templates, selected CRM events, scheduled reminders and website double opt-in. New automatic rules require an authorized dry run and confirmation. Marketing email requires verified consent and HTTPS unsubscribe.
+- Invoice and receipt PDFs, payment links, overdue payment reminders and artwork review links remain disabled. Production stages and tracking require approved allowlists. No production deployment or real sends were performed.
+- See [operations](../docs/EMAIL_CENTER_OPERATIONS.md) and [task evidence](../planning/EMAIL_CENTER_TASKS.md) for limitations and release gates.
+
+## Local Email Center storage — 2026-12-16
+
+- Local MySQL `unique_crm` has six new migrations and five Email Center tables. All five were empty immediately after application.
+- The migrations and constraints were tested on an isolated MySQL server and the SQLite suite passed. Production has not been migrated.
+- Local Admin supports draft, publish and restore. Published quotation emails use the dispatch queue with PDF, duplicate protection and transactional suppression. Other event integrations, marketing consent enforcement and automatic sending remain pending. See [operations](../docs/EMAIL_CENTER_OPERATIONS.md) and [progress](../planning/PROGRESS.md).
+
 ## Deployment and dependency review — 2026-12-08
 
 - Hostinger review was scoped to `uniqueworld.co.in`: its document root is `/home/<Hostinger account>/domains/uniqueworld.co.in/public_html`, currently containing Hostinger `default.php`. Web PHP 8.3 and the needed extensions are enabled. Default CLI PHP is 8.0.30; `/opt/alt/php83/usr/bin/php` is PHP 8.3.37 and works with Composer 2.9.8.

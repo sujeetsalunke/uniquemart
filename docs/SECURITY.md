@@ -80,3 +80,14 @@ Admin and Telecaller authentication succeeded in Chrome. The role matrix showed 
 2. **Audit Logging (`audits` table):**
     - Immutable audit log tracking actor, event, IP address, user agent, old JSON values, and new JSON values for all core entities.
     - Mandatory 24-month retention in primary database, archived up to 7 years.
+
+---
+
+## Email Center
+
+- Center access requires company scope for settings and email viewing plus the Email Center permission. Publishing, automation, dispatch retry and SMTP operations have separate update permissions. Legacy roles without new permission rows inherit the previous settings and email access; explicit rows override it.
+- Preview uses synthetic data and sanitized HTML. URLs must use approved variables. Payment URLs and invoice or receipt PDFs are disabled; tracking hosts and customer production stage IDs start empty.
+- Authenticated SMTP requires TLS or SSL. Errors are reduced to safe messages. Password setup and reset use the company transport and password broker without storing tokens in email history.
+- The worker rechecks source records, recipient preferences and rules before sending. Quotation PDFs also require a current approved quotation and matching fingerprint. Uncertain transport outcomes cannot be retried through the normal action.
+- Marketing email requires a verified consent record and a signed HTTPS unsubscribe link. Website opt-in requires a second confirmation. Signed links are removed from email logs; configure web server and proxy access logs to redact query strings. Address hashes depend on the application key; plan a migration before rotating it.
+- SMTP acceptance does not confirm delivery. See [operations](EMAIL_CENTER_OPERATIONS.md) for recovery and rollout.

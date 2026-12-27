@@ -40,12 +40,34 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="p-4 flex-1 flex flex-col justify-between gap-3">
         <div className="space-y-1">
-          <p className="text-xs font-heading font-medium text-[#66686D] truncate">
-            {product.category?.name || 'Corporate Merchandise'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-heading font-medium text-[#66686D] truncate">
+              {product.category?.name || 'Corporate Merchandise'}
+            </p>
+            {product.brand?.name && (
+              <span className="text-[10px] font-heading font-semibold uppercase tracking-wide text-[#0077B6] bg-[#E8F4FA] px-2 py-0.5 rounded-full shrink-0">
+                {product.brand.name}
+              </span>
+            )}
+          </div>
           <h3 className="font-heading font-semibold text-[#181A1C] text-[15px] sm:text-base leading-snug line-clamp-2 group-hover:text-[#D32027] transition-colors">
             <Link href={`/products/${product.slug}`}>{product.name}</Link>
           </h3>
+          {product.colors && product.colors.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 pt-1">
+              {product.colors.slice(0, 5).map((c) => (
+                <span
+                  key={c}
+                  className="text-[10px] px-1.5 py-0.5 rounded bg-[#F3F5F7] border border-[#E2E4E7] text-[#5D5E61]"
+                >
+                  {c}
+                </span>
+              ))}
+              {product.colors.length > 5 && (
+                <span className="text-[10px] text-[#66686D]">+{product.colors.length - 5}</span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="pt-2.5 border-t border-[#E2E4E7] flex items-center justify-between gap-2 tabular-nums">

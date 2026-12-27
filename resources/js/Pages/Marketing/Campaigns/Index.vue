@@ -168,6 +168,7 @@
           </div>
 
           <!-- Template Picker -->
+          <button v-if="form.channel === 'email' && centerTemplate" type="button" class="text-sky-700 font-semibold underline" @click="copyCenterTemplate">Copy published Email Center template</button>
           <div v-if="form.channel === 'email'">
             <label class="block font-semibold text-slate-700 mb-1">Email Subject *</label>
             <input v-model="form.subject" type="text" required placeholder="Special Offer from {{company_name}}" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
@@ -219,6 +220,7 @@ const props = defineProps({
   segments: { type: Array, default: () => [] },
   emailTemplates: { type: Array, default: () => [] },
   whatsappTemplates: { type: Array, default: () => [] },
+  centerTemplate: { type: Object, default: null },
   industries: { type: Array, default: () => [] },
   statuses: { type: Array, default: () => [] },
 });
@@ -238,6 +240,12 @@ const form = useForm({
   send_mode: 'now',
   scheduled_at: '',
 });
+
+function copyCenterTemplate() {
+  if (!props.centerTemplate || ((form.subject || form.message_body) && !window.confirm('Replace the current email subject and message?'))) return;
+  form.subject = props.centerTemplate.subject;
+  form.message_body = props.centerTemplate.body_html;
+}
 
 const totalSent = computed(() => props.campaigns.reduce((s, c) => s + Number(c.sent_count || 0), 0));
 const scheduledCount = computed(() => props.campaigns.filter((c) => c.status === 'scheduled').length);

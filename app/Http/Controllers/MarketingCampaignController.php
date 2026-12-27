@@ -31,7 +31,8 @@ class MarketingCampaignController extends Controller
 
         $segments = MarketingSegment::where('company_id', $companyId)->latest()->get();
         $emailTemplates = EmailTemplate::where('company_id', $companyId)->where('is_active', true)->get(['id', 'name', 'subject', 'body_html']);
-        $whatsappTemplates = WhatsappTemplate::where('company_id', $companyId)->where('is_active', true)->get(['id', 'title', 'code', 'template_body']);
+        $whatsappTemplates = WhatsappTemplate::where('company_id', $companyId)->where('is_active', true)->get(['id', 'title', 'code', 'meta_template_name', 'meta_language', 'meta_category', 'meta_status', 'template_body']);
+        $publishedCampaign = app(\App\Services\EmailCenterTemplateService::class)->published((int) $companyId, 'marketing_campaign');
 
         $industries = DB::table('masters_industries')->where('company_id', $companyId)->where('is_active', true)->pluck('name');
         $statuses = DB::table('masters_lead_statuses')->where('company_id', $companyId)->orderBy('sort_order')->get(['id', 'name']);
@@ -41,6 +42,7 @@ class MarketingCampaignController extends Controller
             'segments' => $segments,
             'emailTemplates' => $emailTemplates,
             'whatsappTemplates' => $whatsappTemplates,
+            'centerTemplate' => $publishedCampaign?->only(['subject', 'body_html']),
             'industries' => $industries,
             'statuses' => $statuses,
         ]);

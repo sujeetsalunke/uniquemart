@@ -68,6 +68,25 @@
   }
 }
 
+@keyframes uw-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-uw-marquee {
+  display: flex;
+  width: max-content;
+  animation: uw-marquee 28s linear infinite;
+}
+
+.animate-uw-marquee:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

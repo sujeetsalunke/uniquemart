@@ -10,6 +10,7 @@
 
         <!-- Action Buttons Group -->
         <div class="flex flex-wrap items-center gap-2">
+          <EmailCenterHistoryLink type="lead" :id="lead.id" />
           <!-- WhatsApp Quick Chat (Pillar 8 Dynamic Template) -->
           <div class="inline-flex items-center rounded-xl border border-emerald-300 bg-emerald-50 shadow-2xs overflow-hidden">
             <a
@@ -1091,6 +1092,7 @@
 import { ref, computed } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { usePermissions } from '@/composables/usePermissions';
+import EmailCenterHistoryLink from '@/Components/EmailCenterHistoryLink.vue';
 import {
   ArrowLeft,
   Building2,

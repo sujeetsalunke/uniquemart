@@ -2,7 +2,7 @@
   <UiModal :modelValue="show" @update:modelValue="close" title="Send quotation on WhatsApp" maxWidth="lg">
     <form v-if="quotation" class="space-y-4 text-sm" @submit.prevent="submit">
       <p class="text-slate-600">
-        Send the PDF for <strong>{{ quotation.quotation_number }}</strong> to
+        Send the quotation PDF <strong>{{ quotation.quotation_number }}</strong> as a document to
         <strong>{{ phone || 'No WhatsApp number on file' }}</strong> using the approved Meta template.
       </p>
       <label class="flex items-start gap-2 text-slate-700">

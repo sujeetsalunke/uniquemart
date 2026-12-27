@@ -4,6 +4,24 @@ const CRM_API_URL = process.env.CRM_API_URL || 'http://127.0.0.1:8000/api/public
 const WEBSITE_API_TOKEN = process.env.WEBSITE_API_TOKEN || '';
 
 export async function POST(request: NextRequest) {
+  const origin = request.headers.get('origin');
+  if (origin) {
+    const allowedOrigins = new Set<string>([
+      request.nextUrl.origin,
+      process.env.NEXT_PUBLIC_SITE_URL || '',
+    ].filter(Boolean));
+    try {
+      const originUrl = new URL(origin);
+      const reqHost = request.headers.get('host');
+      const sameHost = reqHost && originUrl.host === reqHost;
+      if (!sameHost && !allowedOrigins.has(originUrl.origin)) {
+        return NextResponse.json({ message: 'Forbidden origin.' }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ message: 'Forbidden origin.' }, { status: 403 });
+    }
+  }
+
   if (!WEBSITE_API_TOKEN) {
     return NextResponse.json({ message: 'Quote service is not configured.' }, { status: 503 });
   }

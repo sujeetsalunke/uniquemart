@@ -3,16 +3,22 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SlidersHorizontal, X } from 'lucide-react';
-import type { OccasionItem, ProductCategoryItem } from '@/types/crm';
+import type { BrandItem, ColorItem, FabricItem, OccasionItem, ProductCategoryItem } from '@/types/crm';
 import { buttonClasses } from './ui/Button';
 
 interface FilterSidebarProps {
   basePath: string;
   categories: ProductCategoryItem[];
   occasions: OccasionItem[];
+  brands?: BrandItem[];
+  colors?: ColorItem[];
+  fabrics?: FabricItem[];
   currentFilters: {
     category?: string;
     occasion?: string;
+    brand?: string;
+    color?: string;
+    fabric?: string;
     min_price?: string;
     max_price?: string;
     moq_max?: string;
@@ -22,12 +28,23 @@ interface FilterSidebarProps {
   };
 }
 
-export function FilterSidebar({ basePath, categories, occasions, currentFilters }: FilterSidebarProps) {
+export function FilterSidebar({
+  basePath,
+  categories,
+  occasions,
+  brands = [],
+  colors = [],
+  fabrics = [],
+  currentFilters,
+}: FilterSidebarProps) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [category, setCategory] = useState(currentFilters.category || '');
   const [occasion, setOccasion] = useState(currentFilters.occasion || '');
+  const [brand, setBrand] = useState(currentFilters.brand || '');
+  const [color, setColor] = useState(currentFilters.color || '');
+  const [fabric, setFabric] = useState(currentFilters.fabric || '');
   const [minPrice, setMinPrice] = useState(currentFilters.min_price || '');
   const [maxPrice, setMaxPrice] = useState(currentFilters.max_price || '');
   const [moqMax, setMoqMax] = useState(currentFilters.moq_max || '');
@@ -39,6 +56,9 @@ export function FilterSidebar({ basePath, categories, occasions, currentFilters 
     if (currentFilters.q) qs.set('q', currentFilters.q);
     if (category) qs.set('category', category);
     if (occasion) qs.set('occasion', occasion);
+    if (brand) qs.set('brand', brand);
+    if (color) qs.set('color', color);
+    if (fabric) qs.set('fabric', fabric);
     if (minPrice) qs.set('min_price', minPrice);
     if (maxPrice) qs.set('max_price', maxPrice);
     if (moqMax) qs.set('moq_max', moqMax);
@@ -53,6 +73,9 @@ export function FilterSidebar({ basePath, categories, occasions, currentFilters 
   const resetFilters = () => {
     setCategory('');
     setOccasion('');
+    setBrand('');
+    setColor('');
+    setFabric('');
     setMinPrice('');
     setMaxPrice('');
     setMoqMax('');
@@ -174,6 +197,79 @@ export function FilterSidebar({ basePath, categories, occasions, currentFilters 
           <option value="250">Up to 250 units</option>
         </select>
       </div>
+
+      {brands.length > 0 && (
+        <div>
+          <label className="block font-heading font-bold text-[#0F172A] mb-1.5">Brand</label>
+          <select
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+            className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:border-[#0284C7] focus:outline-none"
+          >
+            <option value="">All Brands</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.slug}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {colors.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="font-heading font-bold text-[#0F172A]">Color</label>
+            {color && (
+              <button
+                type="button"
+                onClick={() => setColor('')}
+                className="text-[11px] font-semibold text-[#0077B6] hover:underline"
+              >
+                Clear ({color})
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {colors.map((c) => {
+              const active = color.toLowerCase() === c.name.toLowerCase();
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={c.name}
+                  aria-label={`Filter by ${c.name}`}
+                  onClick={() => setColor(active ? '' : c.name)}
+                  className={`w-7 h-7 rounded-full border transition-all cursor-pointer ${
+                    active
+                      ? 'ring-2 ring-offset-2 ring-[#0077B6] border-[#0077B6] scale-110'
+                      : 'border-slate-300 hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: c.hex_code }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {fabrics.length > 0 && (
+        <div>
+          <label className="block font-heading font-bold text-[#0F172A] mb-1.5">Material / Fabric</label>
+          <select
+            value={fabric}
+            onChange={(e) => setFabric(e.target.value)}
+            className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:border-[#0284C7] focus:outline-none"
+          >
+            <option value="">All Materials</option>
+            {fabrics.map((f) => (
+              <option key={f.id} value={String(f.id)}>
+                {f.name}{f.gsm ? ` (${f.gsm})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <label className="flex items-center gap-2.5 cursor-pointer py-1 font-medium text-slate-700">
         <input

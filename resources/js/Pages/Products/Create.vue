@@ -73,6 +73,21 @@
                 <p v-if="form.errors.category_id" class="text-rose-600 text-[11px] mt-1">{{ form.errors.category_id }}</p>
               </div>
 
+              <!-- Brand -->
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Brand (Optional)</label>
+                <select
+                  v-model="form.brand_id"
+                  class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                >
+                  <option :value="null">-- Unbranded / Generic --</option>
+                  <option v-for="b in brands" :key="b.id" :value="b.id">
+                    {{ b.name }}
+                  </option>
+                </select>
+                <p v-if="form.errors.brand_id" class="text-rose-600 text-[11px] mt-1">{{ form.errors.brand_id }}</p>
+              </div>
+
               <div>
                 <label class="block font-semibold text-slate-700 mb-1">Product Name *</label>
                 <input
@@ -155,6 +170,16 @@
                     class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
                   />
                   <img v-if="photoPreview" :src="photoPreview" alt="Preview" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                </div>
+                <div v-if="form.photo" class="mt-2">
+                  <label class="block font-semibold text-slate-600 text-[11px] mb-1">Photo Color Tag (Optional)</label>
+                  <select
+                    v-model="form.photo_color"
+                    class="w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900"
+                  >
+                    <option :value="null">-- All Colors / Default --</option>
+                    <option v-for="c in colors" :key="c.id" :value="c.name">{{ c.name }}</option>
+                  </select>
                 </div>
                 <p v-if="form.errors.photo" class="text-rose-600 text-[11px] mt-1">{{ form.errors.photo }}</p>
               </div>
@@ -491,6 +516,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-vue-next';
 
 const props = defineProps({
   categories: { type: Array, default: () => [] },
+  brands: { type: Array, default: () => [] },
   fabrics: { type: Array, default: () => [] },
   sizes: { type: Array, default: () => [] },
   colors: { type: Array, default: () => [] },
@@ -516,6 +542,7 @@ const form = useForm({
   name: '',
   sku: '',
   category_id: '',
+  brand_id: null,
   hsn_code: '6105',
   gst_rate: 12,
   base_cost: 0,
@@ -526,6 +553,7 @@ const form = useForm({
   fabric_id: null,
   short_description: '',
   photo: null,
+  photo_color: null,
   variants: [],
   bulk_pricing: [],
   specs_json: {},

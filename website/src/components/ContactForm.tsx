@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MarketingOptIn } from './MarketingOptIn';
 import { CheckCircle2 } from 'lucide-react';
 import { buttonClasses } from './ui/Button';
 
@@ -8,6 +9,7 @@ export function ContactForm() {
   const [companyName, setCompanyName] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
@@ -32,6 +34,7 @@ export function ContactForm() {
           company_name: companyName.trim() || name.trim(),
           contact_name: name.trim(),
           email: email.trim(),
+          marketing_opt_in: marketingOptIn,
           phone: phone.trim(),
           notes: message.trim(),
           website_url: honeypot,
@@ -145,6 +148,7 @@ export function ContactForm() {
         </p>
       )}
 
+      <MarketingOptIn checked={marketingOptIn} onChange={setMarketingOptIn} />
       <button type="submit" disabled={submitting} className={buttonClasses('primary', 'md')}>
         {submitting ? 'Sending...' : 'Send Enquiry'}
       </button>

@@ -3,9 +3,9 @@
 
 ## Sending a quotation
 
-From the quotation list or detail, a user with the corresponding permissions can open Send Email or Send WhatsApp. Internal approval and validity are checked on the server. Email opens a modal with the quotation PDF selected.
+From the quotation list or detail, a user with the corresponding permissions can open Send Email or Send WhatsApp. Internal approval and validity are checked on the server. Email opens a modal with the quotation PDF selected and the active quotation email template applied when available. The email service wraps the message in a branded HTML layout; a supplied complete HTML document is preserved.
 
-WhatsApp asks the user to confirm customer consent and sends the PDF through the configured Meta document template. In Company Settings, set the approved template name and language. The template must have a document header and one positional body parameter containing the quotation number. The CRM's configured public HTTPS URL must make the quotation PDF accessible to Meta. Set the Meta App Secret and webhook verify token for delivery callbacks. API acceptance is not proof of delivery.
+WhatsApp asks the user to confirm customer consent, generates the same quotation PDF used for email, uploads it to Meta, and sends it as a document using its media ID. No quotation URL is included by the CRM. In Company Settings, set the approved template name and language. The template must have a document header and one positional body parameter containing the quotation number; use a template without URL buttons or links in its text. Set the Meta App Secret and webhook verify token for delivery callbacks. API acceptance is not proof of delivery.
 
 ## Current audit note — 2026-12-05
 
@@ -72,7 +72,7 @@ sequenceDiagram
     end
 
     App->>App: Generate PDF Quotation
-    App->>Client: Send Quotation PDF via WhatsApp / Email with Acceptance Link
+    App->>Client: Send quotation PDF via WhatsApp or email
     Client->>App: Client Accepts Quotation (records token, IP, timestamp)
     App->>SalesRep: Alert: Quotation Accepted! Ready for Order Conversion.
 ```
@@ -108,3 +108,15 @@ sequenceDiagram
     Dispatch->>CRM: Enter Courier / Tracking Number
     CRM->>Client: Automated WhatsApp: Order Dispatched with Tracking Link!
 ```
+
+---
+
+## Email Center
+
+- Open **Email Center** from Admin with company settings and email access. Templates support synthetic preview, draft, publish and restore. Publishing does not activate a rule.
+- Branding controls the company email layout. Automation supports a sample dry run, explicit activation, delay, quiet hours and daily limits for connected events.
+- Lead, customer, quotation and order forms can use applicable published templates. Quotation email attaches the PDF and rejects public quotation links. Campaign and sequence editors can copy published marketing templates.
+- Website enquiry forms offer an unchecked marketing email opt-in. The recipient must confirm the emailed link. Unsubscribe suppresses future marketing email.
+- Quick product enquiries include quantity and selected branding details. When the optional company name is blank, the form uses the contact name.
+- Email History filters by state, type, date and record. Authorized record pages link to their dispatch history. A safe preflight failure can be retried; ambiguous sends need provider review.
+- SMTP Settings provides a connection check and an explicitly confirmed test send. Invoice and receipt PDFs, payment links and artwork review requests remain disabled. See [operations](EMAIL_CENTER_OPERATIONS.md).

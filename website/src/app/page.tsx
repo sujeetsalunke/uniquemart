@@ -1,12 +1,22 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getBootstrapData, getHomeData, getProducts, resolveCrmMediaUrl } from '@/lib/crm-api';
 import { HeroSlider } from '@/components/HeroSlider';
 import { ClientTrustStrip } from '@/components/ClientTrustStrip';
-import { TabbedProductShowcase } from '@/components/TabbedProductShowcase';
+import { CorporateDarkTrustBar, CorporateSolutionsAndBranding } from '@/components/CorporateSolutionsAndBranding';
+import { SignatureRangeSection } from '@/components/SignatureRangeSection';
+import { FeaturedProductsSlider } from '@/components/FeaturedProductsSlider';
 import { BudgetOccasionBand } from '@/components/BudgetOccasionBand';
 import { ProcurementTrustSection } from '@/components/ProcurementTrustSection';
+import { IndustryGrid } from '@/components/IndustryGrid';
 import { TestimonialsSection } from '@/components/TestimonialsSection';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
 
 const DEFAULT_BUDGET_BANDS = [
   { label: 'Under ₹50', slug: 'under-50', min: 0, max: 50 },
@@ -23,12 +33,28 @@ export default async function HomePage() {
   const [home, bootstrap, catalogFallback] = await Promise.all([
     getHomeData(),
     getBootstrapData(),
-    getProducts({ per_page: 12 }),
+    getProducts({ per_page: 48 }),
   ]);
   const crmMediaBaseUrl = (process.env.NEXT_PUBLIC_CRM_MEDIA_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
-  const featuredCategories =
-    home.featured_categories.length > 0 ? home.featured_categories : bootstrap.categories.slice(0, 6);
+  const crmCategories =
+    home.featured_categories.length > 0 ? home.featured_categories : bootstrap.categories;
+
+  const crmSubcategories = bootstrap.categories
+    .flatMap((parent) => parent.children || [])
+    .filter((sub) => Boolean(sub.banner_url || sub.banner_path));
+
+  const seenSlugs = new Set(crmCategories.slice(0, 12).map((c) => c.slug));
+  const extraSubcategories = crmSubcategories
+    .filter((sub) => !seenSlugs.has(sub.slug))
+    .slice(0, Math.max(0, 12 - crmCategories.length));
+
+  const categoryStripItems = [...crmCategories.slice(0, 12), ...extraSubcategories].map((cat) => ({
+    key: `crm-${cat.id}`,
+    name: cat.name,
+    href: `/categories/${cat.slug}`,
+    img: resolveCrmMediaUrl(cat.banner_url || cat.banner_path),
+  }));
 
   const showcaseProducts =
     home.trending_products.length > 0 ? home.trending_products : catalogFallback.data;
@@ -40,95 +66,79 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 1. Split Editorial Hero + Image Slider */}
+      {/* 1. Luxury Dark-Navy + Gold Hero Banner */}
       <HeroSlider banners={home.banners} crmMediaBaseUrl={crmMediaBaseUrl} />
 
-      {/* 2. Client Trust Strip */}
-      <ClientTrustStrip clients={home.clients} />
-
-      {/* 3. Shop by Merchandise Category (3x2 Large Editorial Tiles) */}
-      {featuredCategories.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-16 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="font-heading text-2xl sm:text-[28px] font-bold text-[#181A1C]">
-                Shop by Merchandise Category
+      {/* 2. Shop by Category — Centered Gold-Lined Heading + 12-Item Single Row */}
+      {categoryStripItems.length > 0 && (
+        <section className="bg-white py-10 border-b border-[#E2E4E7]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className="flex items-center justify-center gap-4">
+              <span className="h-[1.5px] flex-1 max-w-[140px] bg-[#F5B800]" aria-hidden="true" />
+              <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#181A1C] text-center">
+                Shop by Category
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#66686D]">
-                Ready-to-brand corporate apparel, drinkware, bags, and executive gift kits.
-              </p>
+              <span className="h-[1.5px] flex-1 max-w-[140px] bg-[#F5B800]" aria-hidden="true" />
             </div>
-            <Link
-              href="/categories"
-              className="inline-flex items-center px-4 py-2 rounded-full border border-[#E2E4E7] bg-white text-sm font-heading font-semibold text-[#181A1C] hover:border-[#121316] transition-colors shrink-0"
-            >
-              View All Categories →
-            </Link>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredCategories.slice(0, 6).map((cat, idx) => {
-              const banner = resolveCrmMediaUrl(cat.banner_url || cat.banner_path);
-              const badgeThemes = [
-                'bg-[#E6F4FA] text-[#004E78]',
-                'bg-[#FFF8DB] text-[#6E5200]',
-                'bg-[#FDECEC] text-[#8F1419]',
-              ];
-              const badgeTheme = badgeThemes[idx % badgeThemes.length];
-
-              return (
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-3">
+              {categoryStripItems.map((cat) => (
                 <Link
-                  key={cat.id}
-                  href={`/categories/${cat.slug}`}
-                  className="group bg-white border border-[#E2E4E7] rounded-2xl overflow-hidden hover:border-[#AAABAE] hover:shadow-md transition-all duration-200 flex flex-col"
+                  key={cat.key}
+                  href={cat.href}
+                  className="group flex flex-col items-center text-center gap-2"
                 >
-                  <div className="relative aspect-[16/10] bg-[#F3F5F7] overflow-hidden border-b border-[#E2E4E7]">
-                    {banner ? (
+                  <div className="w-full aspect-square rounded-xl border border-[#E2E4E7] bg-[#F8FAFC] overflow-hidden group-hover:border-[#F5B800] group-hover:shadow-sm transition-all relative">
+                    {cat.img ? (
                       <Image
-                        src={banner}
+                        src={cat.img}
                         alt={cat.name}
                         fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        sizes="(max-width: 640px) 33vw, 8vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-[#F3F5F7] text-[#181A1C] font-heading font-bold text-xl">
+                      <div className="w-full h-full flex items-center justify-center bg-[#F3F5F7] text-[#0B192C] font-heading font-bold text-sm">
                         {cat.name.slice(0, 2).toUpperCase()}
                       </div>
                     )}
                   </div>
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="font-heading font-semibold text-base text-[#181A1C] group-hover:text-[#D32027] line-clamp-1">
-                        {cat.name}
-                      </h3>
-                      <p className="text-xs sm:text-[13px] text-[#66686D] mt-0.5">
-                        Custom branding • Bulk MOQ
-                      </p>
-                    </div>
-                    {cat.products_count !== undefined && (
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-heading font-semibold tabular-nums shrink-0 ${badgeTheme}`}>
-                        {cat.products_count} SKUs
-                      </span>
-                    )}
-                  </div>
+                  <h3 className="font-heading font-semibold text-xs text-[#181A1C] group-hover:text-[#0077B6] line-clamp-2 leading-tight">
+                    {cat.name}
+                  </h3>
                 </Link>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </section>
       )}
 
-      {/* 4. Interactive Tabbed Product Showcase */}
-      <TabbedProductShowcase products={showcaseProducts} />
+      {/* 3. Dark Navy 6-Point B2B Trust Bar */}
+      <CorporateDarkTrustBar />
 
-      {/* 5. Clean 4x2 Budget Grid & Occasion Pills */}
+      {/* 4. Corporate Solutions (4 Cards) & Diagonal Custom Branding Strip */}
+      <CorporateSolutionsAndBranding categories={crmCategories} />
+
+      {/* 5. Our Signature Range — Compact 3-Column Collection Grid */}
+      <SignatureRangeSection
+        products={catalogFallback.data.length > 0 ? catalogFallback.data : showcaseProducts}
+        categories={crmCategories}
+      />
+
+      {/* 6. Featured Products 6-Card Slider */}
+      <FeaturedProductsSlider products={showcaseProducts} />
+
+      {/* 7. Industries We Serve Icon Strip */}
+      <IndustryGrid />
+
+      {/* 8. Shop by Per-Unit Budget & Occasion Pills */}
       <BudgetOccasionBand budgetBands={budgetBands} occasions={bootstrap.occasions} />
 
-      {/* 6. Consolidated In-House Branding, 4-Step Flow & Custom Sourcing Desk */}
+      {/* 9. Built for Corporate Procurement Teams (with Custom Infographic) */}
       <ProcurementTrustSection company={bootstrap.company} />
 
-      {/* 7. Client Testimonials & Gifting Insights */}
+      {/* 10. Trusted by Industry Leaders (Marquee) & Testimonials */}
+      <ClientTrustStrip clients={home.clients} />
       <TestimonialsSection testimonials={home.testimonials} blogs={home.latest_blogs || []} />
     </div>
   );

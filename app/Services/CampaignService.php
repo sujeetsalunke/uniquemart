@@ -50,7 +50,7 @@ class CampaignService
 
         $reachable = $records->filter(function ($rec) use ($channel) {
             if ($channel === 'email') {
-                return ! empty($rec->email);
+                return ! empty($rec->email) && app(EmailMarketingConsent::class)->allows((int) $rec->company_id, $rec->email);
             }
             return ! empty($rec->whatsapp_number ?? $rec->phone);
         })->values();
@@ -113,6 +113,7 @@ class CampaignService
                 'customer_name' => $name,
                 'contact_name' => $name,
                 'company_name' => $company?->name ?? 'Unique World',
+                'campaign_name' => $campaign->name,
                 'lead_code' => $rec->lead_code ?? ($rec->customer_code ?? ''),
             ];
 
@@ -120,6 +121,17 @@ class CampaignService
             $renderedSubject = $this->emailService->renderTemplate((string) ($campaign->subject ?? 'Update from {{company_name}}'), $vars);
 
             if ($campaign->channel === 'email') {
+                $renderedBody = $this->emailService->renderHtmlTemplate($campaign->message_body, $vars);
+                $marketing = app(EmailMarketingConsent::class)->prepare($companyId, $destination, $renderedBody);
+                if ($marketing === null) {
+                    MarketingCampaignRecipient::updateOrCreate([
+                        'campaign_id' => $campaign->id, 'recipient_type' => $recipientType, 'recipient_id' => $rec->id,
+                    ], [
+                        'company_id' => $companyId, 'recipient_name' => $name, 'destination' => $destination,
+                        'status' => 'skipped', 'error_message' => 'Verified marketing consent or HTTPS unsubscribe is unavailable.',
+                    ]);
+                    continue;
+                }
                 $log = $this->emailService->sendEmail([
                     'company_id' => $companyId,
                     'lead_id' => $recipientType === 'lead' ? $rec->id : null,
@@ -128,16 +140,53 @@ class CampaignService
                     'template_id' => $campaign->email_template_id,
                     'to_email' => $destination,
                     'subject' => $renderedSubject,
-                    'body_html' => $renderedBody,
+                    ...$marketing,
                 ]);
                 $ok = $log->status === 'sent';
                 $err = $log->error_message;
             } else {
-                $wa = $this->whatsappService->sendTextMessage($companyId, $destination, strip_tags($renderedBody), [
+                $campaignTpl = $campaign->whatsapp_template_id
+                    ? \App\Models\WhatsappTemplate::withoutGlobalScopes()
+                        ->where('company_id', $companyId)
+                        ->where('id', $campaign->whatsapp_template_id)
+                        ->where('is_active', true)
+                        ->where('meta_status', 'approved')
+                        ->whereNotNull('meta_template_name')
+                        ->where('meta_template_name', '!=', '')
+                        ->first()
+                    : null;
+
+                $ctx = [
                     'lead_id' => $recipientType === 'lead' ? $rec->id : null,
                     'customer_id' => $recipientType === 'customer' ? $rec->id : null,
                     'user_id' => $campaign->created_by,
-                ]);
+                    'body' => strip_tags($renderedBody),
+                ];
+
+                if ($campaignTpl) {
+                    $params = $this->whatsappService->buildTemplateParameters($campaignTpl, [
+                        'contact_name' => $name,
+                        'company_name' => $rec->company_name ?? 'Unique World',
+                        'quote_code' => 'N/A',
+                        'grand_total' => 'N/A',
+                        'quote_link' => config('app.url'),
+                        'order_code' => 'N/A',
+                        'mockup_link' => config('app.url'),
+                        'box_count' => '1',
+                        'courier_name' => 'Courier',
+                        'tracking_no' => 'N/A',
+                    ]);
+                    $wa = $this->whatsappService->sendTemplateMessage(
+                        $companyId,
+                        $destination,
+                        (string) $campaignTpl->meta_template_name,
+                        (string) ($campaignTpl->meta_language ?: 'en'),
+                        $params,
+                        $ctx
+                    );
+                } else {
+                    $wa = $this->whatsappService->sendTextMessage($companyId, $destination, strip_tags($renderedBody), $ctx);
+                }
                 $ok = $wa->status !== 'failed';
                 $err = $wa->status === 'failed' ? $wa->error_message : null;
             }

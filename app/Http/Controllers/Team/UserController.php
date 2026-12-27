@@ -76,7 +76,10 @@ class UserController extends Controller
         ]);
 
         try {
-            $status = Password::sendResetLink(['email' => $user->email]);
+            $status = Password::sendResetLink(['email' => $user->email], function ($recipient, $token) {
+                $recipient->notify(new \App\Notifications\CompanyResetPassword($token, true));
+                event(new \Illuminate\Auth\Events\PasswordResetLinkSent($recipient));
+            });
         } catch (\Throwable $exception) {
             Employee::where('user_id', $user->id)->delete();
             $user->delete();

@@ -54,9 +54,30 @@ export interface ProductBulkTier {
   discount_value: number;
 }
 
+export interface BrandItem {
+  id: number;
+  name: string;
+  slug: string;
+  logo_url?: string | null;
+  products_count?: number;
+}
+
+export interface ColorItem {
+  id: number;
+  name: string;
+  hex_code: string;
+}
+
+export interface FabricItem {
+  id: number;
+  name: string;
+  gsm?: string | null;
+}
+
 export interface ProductMediaItem {
   id: number;
   file_type: string;
+  color_name?: string | null;
   file_path: string;
   url?: string | null;
   is_primary: boolean;
@@ -93,6 +114,8 @@ export interface ProductItem {
   is_featured?: boolean;
   is_bestseller?: boolean;
   fabric?: ProductFabricItem | null;
+  brand?: BrandItem | null;
+  colors?: string[];
   category?: ProductCategoryItem | null;
   media?: ProductMediaItem[];
   variants?: ProductVariantItem[];
@@ -188,6 +211,9 @@ export interface BootstrapPayload {
   company: CompanyProfile | null;
   categories: ProductCategoryItem[];
   featured_categories?: ProductCategoryItem[];
+  brands?: BrandItem[];
+  colors?: ColorItem[];
+  fabrics?: FabricItem[];
   occasions: OccasionItem[];
   budget_bands?: BudgetBandItem[];
   industries?: Array<{ slug: string; label: string }>;

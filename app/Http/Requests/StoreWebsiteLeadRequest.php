@@ -28,6 +28,7 @@ class StoreWebsiteLeadRequest extends FormRequest
             'phone' => ['required', 'string', 'regex:/^[0-9+\-\s]{10,20}$/'],
             'company_name' => ['required', 'string', 'min:2', 'max:191'],
             'email' => ['nullable', 'email', 'max:191'],
+            'marketing_opt_in' => ['nullable', 'boolean'],
             'city' => ['nullable', 'string', 'max:100'],
             'industry' => ['nullable', 'string', 'max:100'],
             'gst_number' => ['nullable', 'string', 'max:15'],

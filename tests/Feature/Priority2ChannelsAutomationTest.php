@@ -106,7 +106,7 @@ class Priority2ChannelsAutomationTest extends TestCase
             'subtotal' => 10000,
             'tax_total' => 1800,
             'grand_total' => 11800,
-            'customer_acceptance' => 'pending',
+            'customer_acceptance' => 'draft',
             'acceptance_token' => 'test-token-123',
         ]);
 
@@ -222,6 +222,7 @@ class Priority2ChannelsAutomationTest extends TestCase
     public function test_automation_scheduler_is_idempotent_across_escalations_quotes_and_90d_reorder(): void
     {
         Mail::fake();
+        \Illuminate\Support\Facades\Bus::fake([\App\Jobs\SendEmailCenterDispatch::class]);
 
         // 1. Lead untouched for 4 days -> triggers 1d and 3d escalation
         $lead = Lead::create([
@@ -237,7 +238,7 @@ class Priority2ChannelsAutomationTest extends TestCase
         ]);
         DB::table('leads')->where('id', $lead->id)->update(['created_at' => now()->subDays(4)]);
 
-        // 2. Pending quotation sent 4 days ago -> triggers 3d quote followup
+        // 2. A valid sent quotation reaches its 3d milestone after rule activation.
         $quote = Quotation::create([
             'company_id' => $this->company->id,
             'lead_id' => $lead->id,
@@ -245,13 +246,23 @@ class Priority2ChannelsAutomationTest extends TestCase
             'version_number' => 1,
             'created_by_id' => $this->admin->id,
             'valid_until' => now()->addDays(15),
-            'subtotal' => 5000,
-            'tax_total' => 900,
-            'grand_total' => 5900,
-            'customer_acceptance' => 'pending',
+            'subtotal_amount' => 5000,
+            'tax_amount' => 900,
+            'total_amount' => 5900,
+            'internal_approval_status' => 'not_required',
+            'customer_acceptance' => 'sent',
             'acceptance_token' => 'quote-old-99',
             'sent_at' => now()->subDays(4),
         ]);
+        $templates = app(\App\Services\EmailCenterTemplateService::class);
+        $draft = $templates->saveDraft($this->company->id, 'quotation_followup', 'Following up {{quotation_number}}',
+            '<p>Dear {{customer_name}}, following up on {{quotation_number}}.</p>', $this->admin->id);
+        $templates->publish($this->company->id, 'quotation_followup', $draft->id, $this->admin->id);
+        $rule = \App\Models\EmailAutomationRule::create([
+            'company_id' => $this->company->id, 'event_key' => 'quotation_followup',
+            'mode' => 'automatic', 'timezone' => 'UTC', 'daily_limit' => 10,
+        ]);
+        DB::table('email_automation_rules')->where('id', $rule->id)->update(['updated_at' => now()->subDays(5)]);
 
         // 3. Customer with delivered order 95 days ago -> triggers 90d reorder reminder
         $customer = Customer::create([
@@ -279,7 +290,8 @@ class Priority2ChannelsAutomationTest extends TestCase
         $firstRun = $automation->run($this->company->id);
 
         $this->assertEquals(2, $firstRun['followup_escalations']); // 1d + 3d
-        $this->assertEquals(1, $firstRun['quotation_followups']);  // 3d
+        $this->assertEquals(0, $firstRun['quotation_followups']); // queued, not sent
+        $this->assertDatabaseHas('email_dispatches', ['event_key' => 'quotation_followup', 'entity_id' => $quote->id]);
         $this->assertEquals(1, $firstRun['reorder_reminders']);    // 90d
 
         // Second run must be 100% idempotent (0 duplicates)
@@ -287,6 +299,7 @@ class Priority2ChannelsAutomationTest extends TestCase
         $this->assertEquals(0, $secondRun['followup_escalations']);
         $this->assertEquals(0, $secondRun['quotation_followups']);
         $this->assertEquals(0, $secondRun['reorder_reminders']);
+        $this->assertSame(1, \App\Models\EmailDispatch::where('event_key', 'quotation_followup')->count());
     }
 
     public function test_whatsapp_cloud_api_send_and_two_way_webhook_flow(): void

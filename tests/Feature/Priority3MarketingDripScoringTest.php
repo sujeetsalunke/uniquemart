@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\DripEnrollment;
 use App\Models\DripSequence;
 use App\Models\DripSequenceStep;
+use App\Models\EmailRecipientPreference;
 use App\Models\Lead;
 use App\Models\MarketingCampaign;
 use App\Models\Role;
@@ -28,6 +29,16 @@ class Priority3MarketingDripScoringTest extends TestCase
     protected int $sourceId;
     protected int $newStatusId;
     protected int $wonStatusId;
+
+    private function consent(string $email): void
+    {
+        config(['app.url' => 'https://crm.example.test']);
+        EmailRecipientPreference::create([
+            'company_id' => $this->company->id, 'recipient_hash' => EmailRecipientPreference::hashAddress($email),
+            'channel' => 'email', 'purpose' => 'marketing', 'state' => 'consented',
+            'source' => 'verified_test_fixture', 'recorded_at' => now(),
+        ]);
+    }
 
     protected function setUp(): void
     {
@@ -124,6 +135,7 @@ class Priority3MarketingDripScoringTest extends TestCase
     public function test_audience_segmentation_and_bulk_email_campaign_launch_and_analytics(): void
     {
         Mail::fake();
+        $this->consent('principal@vidya.test');
 
         Lead::create([
             'company_id' => $this->company->id,
@@ -181,8 +193,8 @@ class Priority3MarketingDripScoringTest extends TestCase
             'channel' => 'email',
             'target_type' => 'leads',
             'filters_json' => ['industry' => 'School'],
-            'subject' => 'Custom Uniforms for {{company_name}}',
-            'message_body' => '<p>Hello {{customer_name}}</p>',
+            'subject' => '{{campaign_name}} for {{company_name}}',
+            'message_body' => '<p>Hello {{customer_name}}</p><p><a href="{{unsubscribe_url}}">Unsubscribe</a></p>',
             'send_mode' => 'now',
         ]);
         $resp->assertRedirect();
@@ -196,6 +208,8 @@ class Priority3MarketingDripScoringTest extends TestCase
             'destination' => 'principal@vidya.test',
             'status' => 'sent',
         ]);
+        $this->assertDatabaseHas('email_logs', ['subject' => 'School Uniforms Campaign for Unique World Test', 'status' => 'sent']);
+        $this->assertStringNotContainsString('signature=', \App\Models\EmailLog::latest('id')->firstOrFail()->body_html);
 
         $this->actingAs($this->admin)->get("/marketing/campaigns/{$campaign->id}")->assertStatus(200);
     }
@@ -203,6 +217,7 @@ class Priority3MarketingDripScoringTest extends TestCase
     public function test_drip_sequence_auto_enrolls_executes_steps_and_stops_on_won(): void
     {
         Mail::fake();
+        $this->consent('drip@dripco.test');
 
         $seq = DripSequence::create([
             'company_id' => $this->company->id,
@@ -217,8 +232,8 @@ class Priority3MarketingDripScoringTest extends TestCase
             'step_order' => 1,
             'delay_days' => 0,
             'channel' => 'email',
-            'subject' => 'Welcome {{customer_name}}',
-            'message_body' => '<p>Thanks for contacting {{company_name}}</p>',
+            'subject' => '{{step_name}} for {{customer_name}}',
+            'message_body' => '<p>Thanks for contacting {{company_name}}</p><p><a href="{{unsubscribe_url}}">Unsubscribe</a></p>',
         ]);
 
         DripSequenceStep::create([
@@ -251,6 +266,7 @@ class Priority3MarketingDripScoringTest extends TestCase
         // Execute Step 1 (Day 0)
         $executed = app(DripSequenceService::class)->processDueEnrollments($this->company->id);
         $this->assertEquals(1, $executed);
+        $this->assertDatabaseHas('email_logs', ['subject' => 'New Lead 2-Step Drip for Drip Client', 'status' => 'sent']);
 
         $enrollment = DripEnrollment::where('lead_id', $lead->id)->first();
         $this->assertEquals(1, $enrollment->current_step_order);

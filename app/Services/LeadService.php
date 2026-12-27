@@ -185,6 +185,18 @@ class LeadService
     protected function dispatchPostCreateAutomations(Lead $lead): void
     {
         try {
+            $events = app(EmailCenterEventService::class);
+            $website = app(EmailCenterEventResolver::class)->websiteLead($lead);
+            if ($website) {
+                $events->trigger((int) $lead->company_id, 'website_staff_alert', $lead->id);
+            }
+            $welcomeKey = $website && $events->hasRule((int) $lead->company_id, 'website_acknowledgement')
+                ? 'website_acknowledgement' : 'lead_welcome';
+            $centerWelcome = $events->automatic((int) $lead->company_id, $welcomeKey);
+            $centerOwnsWelcome = $events->hasRule((int) $lead->company_id, $welcomeKey);
+            if ($centerWelcome) {
+                $events->trigger((int) $lead->company_id, $welcomeKey, $lead->id);
+            }
             if ($lead->owner_id) {
                 app(NotificationService::class)->notify(
                     (int) $lead->company_id,
@@ -207,7 +219,7 @@ class LeadService
             $company = Company::find($lead->company_id);
             $emailService = app(EmailService::class);
 
-            if ($lead->email) {
+            if ($lead->email && ! $centerOwnsWelcome) {
                 $template = EmailTemplate::withoutGlobalScopes()
                     ->where('company_id', $lead->company_id)
                     ->where('category', 'lead_welcome')
@@ -224,8 +236,8 @@ class LeadService
                     ? $emailService->renderTemplate($template->subject, $vars)
                     : "Thank you for contacting " . ($company?->name ?? 'Unique World') . " ({$lead->lead_code})";
                 $body = $template
-                    ? $emailService->renderTemplate($template->body_html, $vars)
-                    : "<p>Dear {$vars['customer_name']},</p><p>Thank you for your inquiry ({$lead->lead_code}). Our team will contact you shortly.</p>";
+                    ? $emailService->renderHtmlTemplate($template->body_html, $vars)
+                    : $emailService->renderHtmlTemplate('<p>Dear {{customer_name}},</p><p>Thank you for your inquiry ({{lead_code}}). Our team will contact you shortly.</p>', $vars);
 
                 $emailService->sendEmail([
                     'company_id' => $lead->company_id,
@@ -240,12 +252,29 @@ class LeadService
             $waPhone = $lead->whatsapp_number ?: $lead->phone;
             $waService = app(WhatsappCloudService::class);
             if ($waPhone && $waService->isConfigured((int) $lead->company_id)) {
-                $waService->sendTextMessage(
-                    (int) $lead->company_id,
-                    $waPhone,
-                    "Hello {$lead->contact_name}, thank you for contacting " . ($company?->name ?? 'Unique World') . "! Your inquiry ref is {$lead->lead_code}. Our team will connect shortly.",
-                    ['lead_id' => $lead->id, 'template_name' => 'LEAD_WELCOME']
-                );
+                $welcomeBody = "Hello {$lead->contact_name}, thank you for contacting " . ($company?->name ?? 'Unique World') . "! Your inquiry ref is {$lead->lead_code}. Our team will connect shortly.";
+                $approvedWelcome = $waService->resolveTemplateForCode((int) $lead->company_id, 'LEAD_WELCOME');
+                if ($approvedWelcome) {
+                    $params = $waService->buildTemplateParameters($approvedWelcome, [
+                        'contact_name' => $lead->contact_name ?: 'Customer',
+                        'company_name' => $lead->company_name ?: ($company?->name ?? 'Unique World'),
+                    ]);
+                    $waService->sendTemplateMessage(
+                        (int) $lead->company_id,
+                        $waPhone,
+                        (string) $approvedWelcome->meta_template_name,
+                        (string) ($approvedWelcome->meta_language ?: 'en'),
+                        $params,
+                        ['lead_id' => $lead->id, 'body' => $welcomeBody]
+                    );
+                } else {
+                    $waService->sendTextMessage(
+                        (int) $lead->company_id,
+                        $waPhone,
+                        $welcomeBody,
+                        ['lead_id' => $lead->id, 'template_name' => 'LEAD_WELCOME']
+                    );
+                }
             }
 
             DB::table('automation_logs')->insertOrIgnore([

@@ -26,7 +26,28 @@ export async function GET(request: NextRequest) {
     }
 
     const json = await res.json();
-    return NextResponse.json(json.data ?? json);
+    const payload = json.data ?? json;
+
+    if (Array.isArray(payload?.products) && Array.isArray(payload?.categories)) {
+      return NextResponse.json(payload);
+    }
+
+    const suggestions = Array.isArray(payload?.suggestions) ? payload.suggestions : [];
+    const seenCatIds = new Set<number>();
+    const categories: Array<{ id: number; name: string; slug: string }> = [];
+
+    for (const item of suggestions) {
+      if (item?.category?.id && item?.category?.slug && !seenCatIds.has(item.category.id)) {
+        seenCatIds.add(item.category.id);
+        categories.push({
+          id: item.category.id,
+          name: item.category.name,
+          slug: item.category.slug,
+        });
+      }
+    }
+
+    return NextResponse.json({ products: suggestions, categories });
   } catch {
     return NextResponse.json({ products: [], categories: [] });
   }

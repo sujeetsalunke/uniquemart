@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Company;
 use App\Models\Setting;
 use App\Services\EmailService;
+use App\Services\PermissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -29,6 +30,11 @@ class SettingController extends Controller
         $settings['has_wa_access_token'] = ! empty($settings['wa_access_token']);
         $settings['has_wa_app_secret'] = ! empty($settings['wa_app_secret']);
         unset($settings['smtp_password'], $settings['wa_access_token'], $settings['wa_app_secret']);
+        $canEditSmtp = app(PermissionService::class)->getScope(Auth::user(), 'settings', 'update') === 'company'
+            && app(PermissionService::class)->getScope(Auth::user(), 'email_smtp', 'update') === 'company';
+        if (! $canEditSmtp) {
+            $settings = array_filter($settings, fn ($key) => ! str_starts_with($key, 'smtp_') && $key !== 'has_smtp_password', ARRAY_FILTER_USE_KEY);
+        }
 
         return Inertia::render('Settings/Company', [
             'company' => $company,
@@ -36,12 +42,16 @@ class SettingController extends Controller
             'bankAccounts' => $bankAccounts,
             'termsPresets' => $termsPresets,
             'webhookUrl' => url('/webhooks/whatsapp'),
+            'canEditSmtp' => $canEditSmtp,
         ]);
     }
 
     public function update(Request $request)
     {
         $this->ensurePermission('settings', 'update');
+        if (collect(array_keys($request->all()))->contains(fn ($key) => str_starts_with($key, 'smtp_'))) {
+            $this->ensureSmtpPermission();
+        }
         $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:191'],
             'trade_name' => ['sometimes', 'nullable', 'string', 'max:191'],
@@ -193,7 +203,8 @@ class SettingController extends Controller
 
     public function testEmail(Request $request, EmailService $emailService)
     {
-        $this->ensurePermission('settings', 'update');
+        $this->ensureSmtpPermission();
+        abort_unless(app(PermissionService::class)->hasPermission(Auth::user(), 'email', 'create'), 403);
         $validated = $request->validate([
             'test_email' => ['required', 'email', 'max:191'],
         ]);
@@ -202,8 +213,26 @@ class SettingController extends Controller
             $emailService->sendTestEmail(Auth::user()->company_id, $validated['test_email']);
             return back()->with('success', "Test email sent to {$validated['test_email']}!");
         } catch (\Throwable $e) {
-            return back()->with('error', 'SMTP test failed: ' . $e->getMessage());
+            return back()->with('error', EmailService::safeFailureMessage($e));
         }
+    }
+
+    public function checkEmail(EmailService $emailService)
+    {
+        $this->ensureSmtpPermission();
+        try {
+            $emailService->checkSmtpConnection((int) Auth::user()->company_id);
+            return back()->with('success', 'SMTP connection and authentication succeeded. No email was sent.');
+        } catch (\Throwable $e) {
+            return back()->with('error', EmailService::safeFailureMessage($e));
+        }
+    }
+
+    private function ensureSmtpPermission(): void
+    {
+        $permissions = app(PermissionService::class);
+        abort_unless($permissions->getScope(Auth::user(), 'settings', 'update') === 'company'
+            && $permissions->getScope(Auth::user(), 'email_smtp', 'update') === 'company', 403);
     }
 }
 

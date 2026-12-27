@@ -58,3 +58,11 @@ The latest read-only implementation audit and module ratings are in [`docs/audit
 - **Context:** Current code used `count() + 1` for lead, quotation, customer, and order numbers, leading to race conditions and unique constraint crashes during concurrent submissions.
 - **Decision:** Implement a `sequence_counters` table utilizing MySQL row-level locking (`SELECT ... FOR UPDATE`) with strict Indian Fiscal Year formatting (`{PREFIX}/{FY}/{SEQ}`).
 - **Consequences:** Completely prevents duplicate code generation and race conditions in production.
+
+---
+
+## ADR-007: Email Center additive storage
+
+- **Context:** Template versions, dispatch deduplication and consent need company scoped records and constraints.
+- **Decision:** Add separate template, version, rule, dispatch and preference tables. Keep branding in existing settings and retain legacy templates and email logs. The owner approved application to local MySQL on 16 December 2026.
+- **Consequences:** New rules default to off. Composite foreign keys protect version ownership. The application creates new versions and controls publishing and dispatch transitions. Only quotation dispatch is connected in this phase. Production rollout and automatic sending require separate approval.

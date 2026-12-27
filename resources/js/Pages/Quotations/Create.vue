@@ -588,7 +588,7 @@ const initialTerms = defaultTermsPreset || (props.initialLead?.requirement_descr
   : "1. 50% Advance with Purchase Order, 50% before dispatch.\n2. Delivery within 10-12 business days from digital artwork approval.\n3. Quotation valid for 15 days.");
 
 const form = useForm({
-  lead_id: props.initialCustomerId ? null : (props.initialLead?.id || props.leads[0]?.id || null),
+  lead_id: props.initialCustomerId ? null : (props.initialLead?.id || null),
   customer_id: props.initialCustomerId || null,
   bank_account_id: props.bankAccounts.find(b => b.is_primary)?.id || props.bankAccounts[0]?.id || null,
   payment_mode_id: props.paymentModes[0]?.id || null,
@@ -617,20 +617,20 @@ const form = useForm({
       })
     : [
       {
-        product_id: props.products[0]?.id || '',
+        product_id: '',
         variant_id: null,
         customization_option_id: null,
         print_position_id: null,
         print_position_name: '',
-        product_name_snapshot: props.products[0]?.name || '',
-        sku_snapshot: props.products[0]?.sku || '',
-        quantity: props.initialLead?.moq || props.products[0]?.moq || 50,
-        unit_price: Number(props.products[0]?.selling_price || 350),
+        product_name_snapshot: '',
+        sku_snapshot: '',
+        quantity: props.initialLead?.moq || 50,
+        unit_price: 0,
         discount_percent: 0,
         customization_setup_cost: 0,
         customization_unit_cost: 0,
-        hsn_code: props.products[0]?.hsn_code || '6105',
-        gst_rate: Number(props.products[0]?.gst_rate || 18),
+        hsn_code: '6105',
+        gst_rate: 18,
       },
     ],
 });

@@ -33,6 +33,11 @@ return [
             'modules' => [
                 'whatsapp' => 'WhatsApp Messaging',
                 'email' => 'Email Messaging',
+                'email_center' => 'Email Center',
+                'email_publish' => 'Email Template Publishing',
+                'email_automation' => 'Email Automation and Preferences',
+                'email_dispatch' => 'Email Dispatch Retry',
+                'email_smtp' => 'Email SMTP and Test',
                 'marketing' => 'Marketing & Drip Campaigns',
                 'analytics' => 'Analytics & Funnel',
                 'reports' => 'Reports & Exports',

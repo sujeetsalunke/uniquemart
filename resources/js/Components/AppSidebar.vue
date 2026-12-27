@@ -275,6 +275,21 @@
         </Link>
 
         <Link
+          v-if="scope('settings', 'view') === 'company' && scope('email', 'view') === 'company'"
+          href="/email-center"
+          :title="isCollapsed ? 'Email Center' : ''"
+          :class="[
+            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-all select-none group border',
+            $page.url.startsWith('/email-center')
+              ? 'bg-sky-50 text-sky-900 font-bold border-sky-200/80 shadow-2xs'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-200/60 font-medium',
+          ]"
+        >
+          <Mail class="w-4 h-4 shrink-0" />
+          <span v-if="!isCollapsed" class="truncate font-heading">Email Center</span>
+        </Link>
+
+        <Link
           v-if="can('settings', 'view')"
           href="/settings/company"
           :title="isCollapsed ? 'Company Profile & Settings' : ''"
@@ -391,6 +406,7 @@ import {
   ShieldCheck,
   Sliders,
   Settings,
+  Mail,
   ChevronLeft,
   ChevronRight,
   BarChart3,
@@ -399,7 +415,7 @@ import {
 } from 'lucide-vue-next';
 
 const isCollapsed = ref(false);
-const { can } = usePermissions();
+const { can, scope } = usePermissions();
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;

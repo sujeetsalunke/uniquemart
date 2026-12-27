@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MarketingOptIn } from './MarketingOptIn';
 import { CheckCircle2, Mail, Phone } from 'lucide-react';
 import { buttonClasses } from './ui/Button';
 
@@ -12,6 +13,7 @@ interface BulkQuoteInlineFormProps {
 export function BulkQuoteInlineForm({ phone, email }: BulkQuoteInlineFormProps) {
   const [companyName, setCompanyName] = useState('');
   const [workEmail, setWorkEmail] = useState('');
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [contactPhone, setContactPhone] = useState('');
   const [quantity, setQuantity] = useState('');
   const [budget, setBudget] = useState('');
@@ -37,6 +39,7 @@ export function BulkQuoteInlineForm({ phone, email }: BulkQuoteInlineFormProps) 
           company_name: companyName.trim(),
           contact_name: companyName.trim(),
           email: workEmail.trim(),
+          marketing_opt_in: marketingOptIn,
           phone: contactPhone.trim(),
           notes: `Bulk Ordering & Branding Enquiry | Qty: ${quantity || 'TBD'} | Per-Unit Budget: ${budget || 'TBD'}`,
           website_url: honeypot,
@@ -156,6 +159,7 @@ export function BulkQuoteInlineForm({ phone, email }: BulkQuoteInlineFormProps) 
                 <p className="sm:col-span-2 text-xs font-semibold text-[#D32027]">{errorMsg}</p>
               )}
               <div className="sm:col-span-2 pt-1">
+                <MarketingOptIn checked={marketingOptIn} onChange={setMarketingOptIn} />
                 <button type="submit" disabled={submitting} className={buttonClasses('primary', 'md')}>
                   {submitting ? 'Submitting...' : 'Submit Bulk Enquiry'}
                 </button>

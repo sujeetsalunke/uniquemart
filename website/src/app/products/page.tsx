@@ -26,6 +26,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     getProducts({
       category: params.category,
       occasion: params.occasion,
+      brand: params.brand,
+      color: params.color,
+      fabric: params.fabric,
       min_price: params.min_price,
       max_price: params.max_price,
       moq_max: params.moq_max,
@@ -106,6 +109,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             basePath="/products"
             categories={bootstrap.categories}
             occasions={bootstrap.occasions}
+            brands={bootstrap.brands || []}
+            colors={bootstrap.colors || []}
+            fabrics={bootstrap.fabrics || []}
             currentFilters={params}
           />
         </div>

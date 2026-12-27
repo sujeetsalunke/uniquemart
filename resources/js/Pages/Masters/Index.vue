@@ -222,8 +222,26 @@
                   </div>
 
                   <!-- WhatsApp Templates -->
-                  <div v-else-if="activeTableKey === 'whatsapp_templates'" class="text-[11px] max-w-md truncate text-slate-600">
-                    {{ item.template_body }}
+                  <div v-else-if="activeTableKey === 'whatsapp_templates'" class="text-[11px] max-w-md space-y-1 text-slate-600">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span v-if="item.meta_template_name" class="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded font-mono text-[10px]">
+                        {{ item.meta_template_name }} ({{ item.meta_language || 'en' }})
+                      </span>
+                      <span
+                        :class="[
+                          'px-1.5 py-0.5 rounded text-[10px] font-bold uppercase',
+                          item.meta_status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                          item.meta_status === 'rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                          'bg-amber-50 text-amber-700 border border-amber-200'
+                        ]"
+                      >
+                        Meta: {{ item.meta_status || 'pending' }}
+                      </span>
+                      <span v-if="item.meta_category" class="px-1.5 py-0.5 bg-sky-50 text-sky-700 rounded text-[10px] font-semibold">
+                        {{ item.meta_category }}
+                      </span>
+                    </div>
+                    <p class="truncate">{{ item.template_body }}</p>
                   </div>
 
                   <!-- Email Templates -->
@@ -451,7 +469,29 @@
 
           <!-- WhatsApp Templates Context -->
           <div v-if="activeTableKey === 'whatsapp_templates'" class="space-y-3">
-            <UiInput v-model="modalForm.code" label="Template Code" required placeholder="LEAD_WELCOME" />
+            <div class="grid grid-cols-2 gap-3">
+              <UiInput v-model="modalForm.code" label="Template Code" required placeholder="LEAD_WELCOME" />
+              <UiInput v-model="modalForm.meta_template_name" label="Meta Template Name (lowercase_underscore)" placeholder="lead_welcome_intro" />
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <UiInput v-model="modalForm.meta_language" label="Meta Language" placeholder="en" />
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Meta Category</label>
+                <select v-model="modalForm.meta_category" class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                  <option value="UTILITY">UTILITY</option>
+                  <option value="MARKETING">MARKETING</option>
+                  <option value="AUTHENTICATION">AUTHENTICATION</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Meta Approval Status</label>
+                <select v-model="modalForm.meta_status" class="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Message Body *</label>
               <textarea
@@ -598,7 +638,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { useForm, router, usePage } from '@inertiajs/vue3';
 import {
   Plus,
   Pencil,
@@ -624,8 +664,10 @@ const props = defineProps({
   documentTypes: { type: Array, default: () => [] },
 });
 
+const page = usePage();
+const requestedTable = new URLSearchParams((page.url || '').split('?')[1] || '').get('table');
 const activePillar = ref('sales');
-const activeTableKey = ref('sources');
+const activeTableKey = ref(requestedTable === 'email_templates' ? 'email_templates' : 'sources');
 const searchQuery = ref('');
 const showModal = ref(false);
 const isEditing = ref(false);
@@ -652,6 +694,7 @@ const pillars = [
     icon: '📦',
     tables: [
       { key: 'categories', label: 'Product Categories', singular: 'Product Category', icon: '📁', dedicatedUrl: '/products/categories', usedIn: 'Used in: Add Product & Leads', setupHint: 'Managed in Categories Page', isActionNeeded: false, description: 'Product groups and subcategories. Each category controls how Add Product behaves.' },
+      { key: 'brands', label: 'Brands', singular: 'Brand', icon: '🏢', usedIn: 'Used in: Add Product & Website Filters', setupHint: 'Pre-configured — Edit if needed', isActionNeeded: false, description: 'Corporate gifting brands (Unique World, Milton, Wildcraft, boAt, Parker, etc.).' },
       { key: 'sizes', label: 'Sizes & Capacities', singular: 'Size / Capacity', icon: '📏', usedIn: 'Used in: Product Variants', setupHint: 'Pre-configured — Edit if needed', isActionNeeded: false, description: 'Apparel sizes (S, M, L, XL) plus Bottle capacities (500ML, 1L) and Diary formats (A5, A4).' },
       { key: 'colors', label: 'Color Swatches', singular: 'Color Swatch', icon: '🎨', usedIn: 'Used in: Product Variants', setupHint: 'Pre-configured — Edit if needed', isActionNeeded: false, description: 'Standard product colors with HEX codes.' },
       { key: 'fabrics', label: 'Fabrics & Materials', singular: 'Fabric Specification', icon: '🧵', usedIn: 'Used in: Apparel & Bags', setupHint: 'Pre-configured — Edit if needed', isActionNeeded: false, description: 'Textile fabrics, GSM weights, and compositions (only shown for Apparel/Bags).' },
@@ -758,6 +801,10 @@ const modalForm = useForm({
   branch_name: '',
   upi_id: '',
   is_primary: false,
+  meta_template_name: '',
+  meta_language: 'en',
+  meta_category: 'UTILITY',
+  meta_status: 'pending',
   template_body: '',
   terms_content: '',
   is_default: false,
@@ -809,6 +856,7 @@ const getPrimaryLabel = () => {
 
 const getPrimaryPlaceholder = () => {
   switch (activeTableKey.value) {
+    case 'brands': return 'Milton';
     case 'fabrics': return '100% Super Combed Bio-Wash';
     case 'sizes': return 'Large (42 Chest)';
     case 'colors': return 'Navy Blue';

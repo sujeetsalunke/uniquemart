@@ -190,6 +190,7 @@ class OrderService
                 );
             }
 
+            app(EmailCenterEventService::class)->trigger((int) $order->company_id, 'order_confirmation', $order->id);
             return $order->load(['items', 'customer', 'quotation', 'productionStages']);
         });
     }
@@ -324,6 +325,7 @@ class OrderService
                 );
             }
 
+            app(EmailCenterEventService::class)->trigger((int) $order->company_id, 'order_confirmation', $order->id);
             return $order->load(['items', 'customer', 'productionStages']);
         });
     }
@@ -358,7 +360,16 @@ class OrderService
             default => null,
         };
 
+        $previous = $order->status;
         $order->update($payload);
+        if ($previous !== $newStatus) {
+            $key = match ($newStatus) {
+                'ready_for_dispatch' => 'ready_dispatch', 'delivered' => 'delivery_confirmation',
+                'cancelled' => 'order_cancelled', default => null,
+            };
+            if ($key) app(EmailCenterEventService::class)->trigger((int) $order->company_id, $key, $order->id);
+            if ($newStatus === 'delivered') app(EmailCenterEventService::class)->trigger((int) $order->company_id, 'feedback', $order->id);
+        }
 
         return $order->fresh();
     }
@@ -424,8 +435,21 @@ class OrderService
             $proof->order->update([
                 'artwork_approved_at' => $proof->order->artwork_approved_at ?? now(),
             ]);
+            app(EmailCenterEventService::class)->trigger((int) $proof->company_id, 'artwork_decision', $proof->id);
 
             return $proof->fresh();
+        });
+    }
+
+    public function rejectArtworkProof(OrderArtworkProof $proof, string $reason): OrderArtworkProof
+    {
+        return DB::transaction(function () use ($proof, $reason) {
+            $locked = OrderArtworkProof::where('company_id', $proof->company_id)->lockForUpdate()->findOrFail($proof->id);
+            abort_unless(in_array($locked->status, ['pending', 'shared'], true), 409, 'Only pending or shared artwork can be marked for revision.');
+            $locked->update(['status' => 'rejected', 'rejection_reason' => $reason]);
+            app(EmailCenterEventService::class)->trigger((int) $locked->company_id, 'artwork_decision', $locked->id, 'rejected');
+
+            return $locked->fresh();
         });
     }
 
@@ -483,7 +507,11 @@ class OrderService
             }
         }
 
+        $previous = $stage->status;
         $stage->update($payload);
+        if ($previous !== 'completed' && $stage->status === 'completed') {
+            app(EmailCenterEventService::class)->trigger((int) $stage->company_id, 'production_update', $stage->id);
+        }
 
         return $stage->fresh(['vendor', 'productionStage']);
     }
@@ -525,6 +553,7 @@ class OrderService
             ]);
 
             $this->recalculatePaymentLedger($order);
+            app(EmailCenterEventService::class)->trigger((int) $payment->company_id, 'payment_received', $payment->id);
 
             return $payment;
         });
@@ -618,6 +647,7 @@ class OrderService
                 'dispatched_at' => $order->dispatched_at ?? now(),
             ]);
 
+            app(EmailCenterEventService::class)->trigger((int) $dispatch->company_id, 'dispatch_tracking', $dispatch->id);
             return $dispatch->fresh(['dispatchMethod', 'packagingType', 'warehouse']);
         });
     }
@@ -638,6 +668,8 @@ class OrderService
                     'status' => 'delivered',
                     'delivered_at' => $dispatch->order->delivered_at ?? now(),
                 ]);
+                app(EmailCenterEventService::class)->trigger((int) $dispatch->company_id, 'delivery_confirmation', $dispatch->order_id);
+                app(EmailCenterEventService::class)->trigger((int) $dispatch->company_id, 'feedback', $dispatch->order_id);
             }
 
             return $dispatch->fresh();

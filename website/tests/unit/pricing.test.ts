@@ -56,4 +56,12 @@ describe('validators', () => {
     expect(errs.email).toBeDefined();
     expect(errs.qty).toBeDefined();
   });
+
+  it('blocks quantities the CRM cannot accept', () => {
+    const fields = { name: 'QA Contact', phone: '9876543210', email: '', moq: 1 };
+    for (const qty of [1.5, 1_000_001, NaN]) {
+      expect(validateQuickEnquiry({ ...fields, qty }).qty).toBeDefined();
+    }
+    expect(validateQuickEnquiry({ ...fields, qty: 1_000_000 }).qty).toBeUndefined();
+  });
 });

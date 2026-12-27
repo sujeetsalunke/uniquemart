@@ -137,71 +137,11 @@ class AutomationService
      */
     public function runQuotationFollowups(int $companyId): int
     {
-        $milestones = [
-            '3d' => 3,
-            '7d' => 7,
-            '15d' => 15,
-        ];
+        // The legacy query used a nonexistent acceptance state. The new rule
+        // resolves sent/viewed, valid quotations and queues each milestone once.
+        app(EmailCenterEventService::class)->scanDue($companyId, 'quotation_followup');
 
-        $quotations = Quotation::withoutGlobalScopes()
-            ->with(['lead', 'customer'])
-            ->where('company_id', $companyId)
-            ->where('customer_acceptance', 'pending')
-            ->get();
-
-        $company = Company::find($companyId);
-        $count = 0;
-
-        foreach ($quotations as $quote) {
-            $referenceDate = $quote->sent_at ?? $quote->created_at;
-            if (! $referenceDate) {
-                continue;
-            }
-            $daysElapsed = (int) $referenceDate->diffInDays(now());
-
-            foreach ($milestones as $milestoneKey => $thresholdDays) {
-                if ($daysElapsed < $thresholdDays) {
-                    continue;
-                }
-
-                if ($this->alreadyExecuted($companyId, 'quotation_followup', 'quotation', $quote->id, $milestoneKey)) {
-                    continue;
-                }
-
-                $toEmail = $quote->customer?->email ?? $quote->lead?->email;
-                $clientName = $quote->customer?->contact_person ?? $quote->lead?->contact_name ?? 'Valued Client';
-                $channel = 'notification';
-
-                if ($toEmail) {
-                    $this->emailService->sendEmail([
-                        'company_id' => $companyId,
-                        'lead_id' => $quote->lead_id,
-                        'customer_id' => $quote->customer_id,
-                        'quotation_id' => $quote->id,
-                        'to_email' => $toEmail,
-                        'subject' => "Gentle Follow-up on Quotation {$quote->quotation_number} — " . ($company?->name ?? 'Unique World'),
-                        'body_html' => "<p>Dear {$clientName},</p><p>We are checking in regarding our quotation <strong>{$quote->quotation_number}</strong> (INR " . number_format((float) $quote->grand_total, 2) . "). Please let us know if you need any revisions or samples.</p><p>Best Regards,<br>" . ($company?->name ?? 'Unique World') . '</p>',
-                    ]);
-                    $channel = 'email';
-                }
-
-                if ($quote->created_by_id) {
-                    $this->notificationService->notify(
-                        $companyId,
-                        (int) $quote->created_by_id,
-                        'quote_followup',
-                        "Quote {$quote->quotation_number} Follow-up ({$thresholdDays}d)",
-                        "Automated {$milestoneKey} follow-up triggered for {$clientName}.",
-                        "/quotations/{$quote->id}"
-                    );
-                }
-
-                $this->recordExecution($companyId, 'quotation_followup', 'quotation', $quote->id, $milestoneKey, $channel, 'sent');
-                $count++;
-            }
-        }
-
-        return $count;
+        return 0; // Dispatches are queued, not confirmed sends.
     }
 
     /**
@@ -209,6 +149,10 @@ class AutomationService
      */
     public function run90DayReorderReminders(int $companyId): int
     {
+        if (app(EmailCenterEventService::class)->automatic($companyId, 'reorder_reminder')) {
+            return 0; // The Email Center scheduler owns this rule.
+        }
+        $centerOwnsEmail = app(EmailCenterEventService::class)->hasRule($companyId, 'reorder_reminder');
         $cutoff = now()->subDays(90);
 
         $customers = Customer::withoutGlobalScopes()
@@ -254,7 +198,7 @@ class AutomationService
             }
 
             $channel = 'notification';
-            if ($customer->email) {
+            if ($customer->email && ! $centerOwnsEmail) {
                 $vars = [
                     'customer_name' => $customer->contact_person ?: $customer->company_name,
                     'company_name' => $company?->name ?? 'Unique World',
@@ -263,18 +207,23 @@ class AutomationService
                     ? $this->emailService->renderTemplate($template->subject, $vars)
                     : "Time to restock? Reorder Check-in from " . ($company?->name ?? 'Unique World');
                 $body = $template
-                    ? $this->emailService->renderTemplate($template->body_html, $vars)
-                    : "<p>Dear {$vars['customer_name']},</p><p>It has been 90 days since your last delivered order. Let us know if you would like to place a repeat order!</p>";
+                    ? $this->emailService->renderHtmlTemplate($template->body_html, $vars)
+                    : $this->emailService->renderHtmlTemplate('<p>Dear {{customer_name}},</p><p>It has been 90 days since your last delivered order. Let us know if you would like to place a repeat order!</p>', $vars);
 
-                $this->emailService->sendEmail([
+                $marketing = app(EmailMarketingConsent::class)->prepare(
+                    $companyId, $customer->email, $body
+                );
+                if ($marketing !== null) {
+                    $this->emailService->sendEmail([
                     'company_id' => $companyId,
                     'customer_id' => $customer->id,
                     'template_id' => $template?->id,
                     'to_email' => $customer->email,
                     'subject' => $subject,
-                    'body_html' => $body,
-                ]);
-                $channel = 'email';
+                    ...$marketing,
+                    ]);
+                    $channel = 'email';
+                }
             }
 
             $targetUserId = $customer->account_owner_id ?: $latestDelivered->created_by;

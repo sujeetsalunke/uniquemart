@@ -9,6 +9,7 @@
         </Link>
 
         <div class="flex items-center gap-2">
+          <EmailCenterHistoryLink type="customer" :id="customer.id" />
           <button
             type="button"
             @click="showEmailModal = true"
@@ -250,6 +251,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
+import EmailCenterHistoryLink from '@/Components/EmailCenterHistoryLink.vue';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-vue-next';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import UiCard from '@/Components/Ui/UiCard.vue';

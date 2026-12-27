@@ -1,8 +1,122 @@
 # Project Progress & Status Tracker
 
-- **Last Updated:** 8 December 2026
-- **Current Phase:** CRM Hostinger deployment live; post-cutover verification
-- **Overall Status:** `CRM login live on uniqueworld.co.in; apex DNS and HTTPS verified; direct storage links remain blocked pending secure download route`
+- **Last Updated:** 18 December 2026
+- **Current Phase:** Email Center local implementation
+- **Overall Status:** Email Center publishing, selected CRM events, consent and dispatch controls verified locally. Release and business decisions remain open.
+
+## Email Center stop checks and browser review — 18 December 2026
+
+**Goal:** Verify queued events stop when their source changes and check CRM and website enquiry flows in Chrome.
+
+**Evidence:** Connected events were triggered twice and checked for disabled rules. Additional tests cover changed lead and quotation states, cancelled orders, production and artwork, dispatch, payment, reorder and marketing suppression. Quiet hours and daily limits were checked separately. Chrome checked all five Email Center tabs, keyboard activation, preview validation, Admin/Viewer access, quotation list actions and history links, CRM email and quotation WhatsApp dialogs, and product, basket, contact and bulk enquiries at desktop and 375px widths.
+
+**Fix:** Quick Enquiry sent `qty` where the CRM requires `quantity`, causing HTTP 422. The form now sends the CRM payload, retains branding notes, uses the contact name when company is omitted, and validates whole quantities up to 1,000,000.
+
+**Files inspected:** Event resolver and dispatch service, Email Center and CRM dialogs, website enquiry forms, API validation and project documentation.
+
+**Files changed:** `tests/Feature/EmailCenterEventsTest.php`; website Quick Enquiry, payload helper, product configurator, quantity validator and unit tests; API, flow and planning documents.
+
+**Tests:** `php vendor/bin/phpunit --no-coverage` passed on isolated SQLite and socket-only MySQL: 207 tests, 1,786 assertions each. Website `npm test`, `node node_modules/typescript/bin/tsc --noEmit --incremental false`, and `npm run build` passed. CRM `npm run build -- --no-emptyOutDir` and isolated Chrome smoke checks passed. Browser scripts used disposable data; website fonts used a local substitute.
+
+**Risks:** No external email or WhatsApp delivery was tested. Production, staging and the main database were not changed. The Chrome checks cover the specified flows and selected keyboard/role boundaries, not a full accessibility audit.
+
+**Next:** Review EC-310 audience counts and remaining business copy; arrange separate staging and release approvals.
+
+## Email Center concurrency and recovery — 17 December 2026
+
+**Goal:** Verify duplicate protection and interrupted sends, and allow website consent requests to retry after SMTP preflight failure.
+
+**Evidence:** On socket-only MySQL, eight event and manual workers and twelve quotation workers each produced one dispatch and one log per scenario. A worker was killed at a simulated send boundary; restart left it in `sending` without another log. Connected event sources were also tested for duplicate triggers and disabled-rule suppression.
+
+**Files inspected:** Email Center dispatch, event, consent and existing feature tests.
+
+**Files changed:** `app/Services/EmailMarketingConsent.php`, two Email Center feature tests and the operations and task documents. SMTP preflight now precedes the website opt-in request limit; uncertain sends retain the limit.
+
+**Tests:** `php vendor/bin/phpunit --no-coverage` passed on isolated SQLite and MySQL: 203 tests and 1,721 assertions each. Concurrent and interrupted-worker checks used synthetic records and array mail in an isolated harness.
+
+**Risks:** An interrupted send still needs provider review before any further action. External delivery and production rollout remain unverified. No main database or production changes were made.
+
+**Next:** Finish remaining terminal-state and browser checks; review business copy and staging release gates.
+
+## Email Center SMTP MIME verification — 16 December 2026
+
+**Goal:** Complete EC-602 with an isolated SMTP sink for manual PDF messages.
+
+**Evidence:** The quotation and catalog messages contained a PDF attachment with the expected filename and PDF signature, HTML matching the log after SMTP newline normalization, and a plain text alternative. The sink listens only on loopback and uses synthetic records.
+
+**Files inspected:** `EmailService`, message rendering, quotation PDF generation and existing SMTP and dispatch tests.
+
+**Files changed:** `tests/Fixtures/smtp_capture.php`, `tests/Feature/EmailCenterSmtpMimeTest.php` and the Email Center task trackers.
+
+**Tests:** `php vendor/bin/phpunit --no-coverage` passed on isolated SQLite and socket-only MySQL: 201 tests, 1,664 assertions on each.
+
+**Risks:** The loopback sink does not verify an external provider or inbox. No main database, production configuration or real recipients were used.
+
+**Next:** Add concurrent duplicate and worker interruption coverage (EC-205/210), then complete the remaining event matrix.
+
+## Email Center events and consent — 16 December 2026
+
+**Goal:** Connect supported email flows, enforce marketing consent and expose dispatch controls in Admin.
+
+**Evidence:** Selected lead, quotation, order, artwork decision, production, dispatch, payment confirmation and follow-up events use scoped dispatch records. Admin supports dry runs, explicit activation, history and eligible retries. Website forms collect optional consent and require signed confirmation. Invoice and receipt PDFs and payment links remain disabled at the owner's request. Artwork review links and overdue reminders also remain disabled pending approved sources.
+
+**Files inspected:** Email Center services, CRM event callers, website enquiry forms, permissions, routes, tests and planning documents.
+
+**Files changed:** Email Center services and controllers, CRM event callers, Admin and CRM screens, website consent forms, tests and the Email Center operations and planning documents. See [operations](../docs/EMAIL_CENTER_OPERATIONS.md) and [micro tasks](EMAIL_CENTER_TASKS.md).
+
+**Tests:** `php vendor/bin/phpunit --no-coverage` passed on isolated SQLite and socket-only MySQL: 199 tests and 1,638 assertions on each. CRM `npm run build -- --no-emptyOutDir`, website `npm run typecheck`, `npm run test` (12 tests) and `npm run build` passed. The website build reported that ESLint was unavailable. Headless Chrome verified draft, publish, quotation rendering, rule save, history and a 375px layout; separate smoke checks covered quotation queueing and website consent using disposable data and array mail.
+
+**Risks:** Distinct copy for some audiences and milestones still needs review. Production stages and tracking hosts require approved configuration. Provider delivery, worker crash recovery and staging rollout remain unverified. No real messages, production deployment or main database writes were made in this step.
+
+**Next:** Complete the remaining event and content checks, then verify scheduler, worker and SMTP delivery in staging with an approved recipient. Activate individual rules only after owner approval.
+
+## Email Center publishing and quotation dispatch — 16 December 2026
+
+**Goal:** Connect the approved local storage to Admin and a bounded manual quotation flow.
+
+**Evidence:** Admin saves drafts, publishes and copies earlier versions. The quotation form renders the published version and queues the PDF email with a request ID. The worker checks company access, quotation validity and fingerprint, and transactional suppression. SMTP uncertainty requires review. Rules and preferences can be saved; automatic events and marketing enforcement are not connected.
+
+**Files inspected:** Email Center migrations, controllers, mail and quotation services, permission and tenancy code, Vue screens and planning documents.
+
+**Files changed:** Email Center models, template and dispatch services, queue job, controllers, routes, sanitizer, Admin and quotation email screens, focused tests and documentation. See [operations](../docs/EMAIL_CENTER_OPERATIONS.md).
+
+**Tests:** `php vendor/bin/phpunit --no-coverage` passed on isolated SQLite (183 tests, 1,476 assertions). `php vendor/bin/phpunit tests/Feature/EmailCenterPublishingDispatchTest.php --no-coverage` passed on disposable MySQL (12 tests, 59 assertions). `npm run build -- --no-emptyOutDir` passed. Headless Chrome on a separate SQLite instance verified draft, publish, quotation rendering and form submission, accepted dispatch history, rule save and a 375px layout. Mail used the array transport.
+
+**Risks:** Queue workers and SMTP must be verified in staging. The new path is limited to published quotation templates; legacy sends remain unchanged. Ambiguous and stuck sends require provider review. No real email, production deploy or further main MySQL writes were performed.
+
+**Next:** Connect additional events and verified marketing consent in bounded steps. Review retry backoff and crash reconciliation before automatic sending.
+
+## Email Center storage — 16 December 2026
+
+**Goal:** Apply the approved additive schema to the local CRM database.
+
+**Evidence:** The connected `unique_crm` server was verified as local and writable. Six migrations created five tables: `email_center_templates`, `email_center_versions`, `email_automation_rules`, `email_dispatches`, and `email_recipient_preferences`. All six migration records were present and all five tables were empty immediately afterward. Existing business records were not backfilled.
+
+**Files inspected:** Existing company, user and legacy template schema; the storage proposal and migration list.
+
+**Files changed:** Six `database/migrations/2026_12_16_*.php` files, `tests/Feature/EmailCenterStorageTest.php`, and the schema, decision and planning documents.
+
+**Tests:** A separate MySQL server with networking disabled accepted all six migrations. A transaction-scoped check confirmed seven constraint rejections and safe defaults. The isolated SQLite suite `php vendor/bin/phpunit --no-coverage` passed 171 tests and 1,417 assertions, including the migration removal guard. The local application used `php artisan migrate --path=...` with only the six new paths after a successful `--pretend` check.
+
+**Risks:** Migration removal is intentionally blocked. Published immutability, dispatch state transitions, retry behavior and user attribution scope still need application checks. No production changes or automatic email activation were made.
+
+**Next:** Implement company scoped models and version publishing, then dispatch and consent enforcement.
+
+## Email Center — local verification, 16 December 2026
+
+**Goal:** Start the approved email plan with safe rendering, SMTP and Admin views.
+
+**Evidence:** Shared HTML and text rendering, a 30-type preview registry, company-scoped Admin access, branding, history, SMTP checks and explicit test sends are implemented. Quotation email attaches a PDF and rejects public quotation links. TLS refusal was checked against a loopback SMTP server that advertised AUTH without STARTTLS.
+
+**Files inspected:** Email and automation services, password broker notification, settings and master controllers, permissions, routes, sidebar, quotation email modal, migrations and existing tests.
+
+**Files changed:** `app/Services/EmailService.php`, `EmailMessageRenderer.php`, `EmailTemplateRegistry.php`, `app/Notifications/CompanyResetPassword.php`, `app/Http/Controllers/EmailCenterController.php`, related mail callers and settings routes, `config/email_center.php`, email views, Admin and quotation Vue screens, tests, and the Email Center planning and security documents.
+
+**Verification:** In a separate copy with SQLite in memory, an array mail transport and blocked proxy access, `php vendor/bin/phpunit --no-coverage` passed 168 tests and 1,399 assertions. `npm run build` passed in that copy. An isolated headless Chrome smoke run (`node email-ui-smoke.cjs` in the temporary copy) checked login, preview, branding save, all five tabs and a 375px viewport. The Chrome run used a disposable SQLite file and synthetic user. The local workspace build also passed with `npm run build -- --no-emptyOutDir`; all previous manifest assets remain available. `git diff --check` passed.
+
+**Limits:** Preview edits are temporary. Version publishing, rule editing, dispatch retries, marketing consent and new event wiring remain open. The local checks do not verify live SMTP delivery, inbox receipt or production behavior. The repository task protocol mentions live MySQL migrations; those require separate approval under AGENTS.md and were not run.
+
+**Next:** Review [the additive storage proposal](EMAIL_CENTER_STORAGE_PROPOSAL.md). Test any approved migrations only on disposable databases first.
 
 ## Current deployment review — 2026-12-08
 

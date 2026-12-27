@@ -62,15 +62,26 @@
 
     <!-- Composer -->
     <form @submit.prevent="sendMessage" class="space-y-2">
-      <div v-if="templates.length" class="flex items-center gap-2">
+      <div v-if="templates.length" class="flex flex-wrap items-center gap-2">
         <select
           v-model="selectedTemplateId"
           @change="applyTemplate"
           class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700"
         >
           <option value="">-- Quick Template --</option>
-          <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.title || t.code }}</option>
+          <option v-for="t in templates" :key="t.id" :value="t.id">
+            {{ t.title || t.code }} {{ t.meta_status === 'approved' ? '✓ Meta Approved' : '' }}
+          </option>
         </select>
+        <span
+          v-if="selectedTemplate"
+          :class="[
+            'px-2 py-0.5 rounded-full text-[10px] font-bold',
+            selectedTemplate.meta_status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
+          ]"
+        >
+          {{ selectedTemplate.meta_status === 'approved' ? `Meta Template: ${selectedTemplate.meta_template_name}` : '24h Session Text Mode' }}
+        </span>
       </div>
 
       <div class="flex items-end gap-2">
@@ -115,7 +126,13 @@ const form = useForm({
   lead_id: props.leadId,
   customer_id: props.customerId,
   template_name: null,
+  template_code: null,
+  template_params: [],
 });
+
+const selectedTemplate = computed(() =>
+  props.templates.find((t) => Number(t.id) === Number(selectedTemplateId.value)) || null
+);
 
 const fallbackWaUrl = computed(() => {
   const digits = String(props.phone || '').replace(/[^0-9]/g, '');
@@ -126,12 +143,27 @@ const fallbackWaUrl = computed(() => {
 });
 
 const applyTemplate = () => {
-  const tpl = props.templates.find((t) => Number(t.id) === Number(selectedTemplateId.value));
+  const tpl = selectedTemplate.value;
   if (!tpl) {
     form.template_name = null;
+    form.template_code = null;
+    form.template_params = [];
     return;
   }
   form.template_name = tpl.code;
+  form.template_code = tpl.code;
+  let vars = [];
+  try {
+    vars = Array.isArray(tpl.available_variables) ? tpl.available_variables : JSON.parse(tpl.available_variables || '[]');
+  } catch {
+    vars = [];
+  }
+  form.template_params = vars.map((rawKey) => {
+    const clean = String(rawKey).replace(/[{} ]/g, '');
+    const v = props.mergeVars?.[clean];
+    return v !== undefined && v !== null && String(v).trim() !== '' ? String(v) : 'Customer';
+  });
+
   let body = String(tpl.template_body || '');
   Object.entries(props.mergeVars || {}).forEach(([k, v]) => {
     body = body.replaceAll(`{${k}}`, v ?? '');
@@ -145,6 +177,8 @@ const sendMessage = () => {
     preserveScroll: true,
     onSuccess: () => {
       form.body = '';
+      form.template_code = null;
+      form.template_params = [];
       selectedTemplateId.value = '';
     },
   });
